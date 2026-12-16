@@ -49,6 +49,30 @@ impl<'a> Api<'a> {
             .map_err(|e| CoreError::Http(e.without_url().to_string()))
     }
 
+    /// `GET`, with `None` on 404 (an endpoint older brokers do not have).
+    pub(crate) async fn get_optional<T: DeserializeOwned>(
+        &self,
+        path: &str,
+    ) -> Result<Option<T>, CoreError> {
+        let response = self
+            .request(reqwest::Method::GET, path)
+            .send()
+            .await
+            .map_err(|e| CoreError::Http(e.without_url().to_string()))?;
+        match response.status() {
+            reqwest::StatusCode::NOT_FOUND => Ok(None),
+            s if s.is_success() => response
+                .json()
+                .await
+                .map(Some)
+                .map_err(|e| CoreError::Http(e.without_url().to_string())),
+            s => {
+                let body = response.text().await.unwrap_or_default();
+                Err(CoreError::Http(broker_reason(s, &body)))
+            }
+        }
+    }
+
     /// `true` when `GET path` answers 200, `false` on 404.
     pub(crate) async fn exists(&self, path: &str) -> Result<bool, CoreError> {
         let response = self

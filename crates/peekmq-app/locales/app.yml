@@ -2740,3 +2740,263 @@ vhost.deleted:
   de: "Virtueller Host %{name} gelöscht."
   ru: "Виртуальный хост %{name} удалён."
   zh-CN: 已删除虚拟主机 %{name}。
+
+admin.policies:
+  en: Policies
+  de: Policies
+  ru: Политики
+  zh-CN: 策略
+admin.cluster:
+  en: Cluster
+  de: Cluster
+  ru: Кластер
+  zh-CN: 集群
+
+policy.new:
+  en: New policy
+  de: Neue Policy
+  ru: Новая политика
+  zh-CN: 新建策略
+policy.edit_title:
+  en: "Policy %{name}"
+  de: "Policy %{name}"
+  ru: "Политика %{name}"
+  zh-CN: 策略 %{name}
+policy.none:
+  en: No policies. Policies set queue and exchange options by name pattern.
+  de: Keine Policies. Policies setzen Optionen für Queues und Exchanges per Namensmuster.
+  ru: Политик нет. Политики задают параметры очередей и обменников по шаблону имени.
+  zh-CN: 没有策略。策略按名称模式为队列和交换机设置选项。
+policy.kind_label:
+  en: Kind
+  de: Art
+  ru: Вид
+  zh-CN: 种类
+policy.kind.user:
+  en: Policy
+  de: Policy
+  ru: Политика
+  zh-CN: 策略
+policy.kind.operator:
+  en: Operator policy
+  de: Operator-Policy
+  ru: Политика оператора
+  zh-CN: 运维策略
+policy.kind.user_hint:
+  en: Sets options for matching queues or exchanges; the highest priority wins
+  de: Setzt Optionen für passende Queues oder Exchanges; die höchste Priorität gewinnt
+  ru: Задаёт параметры подходящих очередей или обменников; побеждает наивысший приоритет
+  zh-CN: 为匹配的队列或交换机设置选项，优先级最高者生效
+policy.kind.operator_hint:
+  en: Caps limits for matching queues; the lower of this and the user's value applies
+  de: Begrenzt Limits passender Queues; der kleinere Wert von diesem und dem des Benutzers gilt
+  ru: Ограничивает лимиты подходящих очередей; действует меньшее из этого значения и пользовательского
+  zh-CN: 限制匹配队列的上限，取此值与用户值中较小者
+policy.name:
+  en: Name
+  de: Name
+  ru: Имя
+  zh-CN: 名称
+policy.name_placeholder:
+  en: e.g. orders-ttl
+  de: z. B. orders-ttl
+  ru: например, orders-ttl
+  zh-CN: 例如 orders-ttl
+policy.pattern:
+  en: Pattern
+  de: Muster
+  ru: Шаблон
+  zh-CN: 模式
+policy.pattern_hint:
+  en: Regular expression on queue or exchange names
+  de: Regulärer Ausdruck auf Queue- oder Exchange-Namen
+  ru: Регулярное выражение для имён очередей или обменников
+  zh-CN: 匹配队列或交换机名称的正则表达式
+policy.pattern_placeholder:
+  en: e.g. ^orders\.
+  de: z. B. ^orders\.
+  ru: например, ^orders\.
+  zh-CN: 例如 ^orders\.
+policy.apply_to:
+  en: Applies to
+  de: Gilt für
+  ru: Применяется к
+  zh-CN: 应用于
+policy.priority:
+  en: Priority
+  de: Priorität
+  ru: Приоритет
+  zh-CN: 优先级
+policy.priority_hint:
+  en: When several match, the highest wins
+  de: Passen mehrere, gewinnt die höchste
+  ru: Если подходят несколько, побеждает наивысший
+  zh-CN: 多个匹配时，最高者生效
+policy.definition:
+  en: Definition
+  de: Definition
+  ru: Определение
+  zh-CN: 定义
+policy.definition_hint:
+  en: JSON object of options
+  de: JSON-Objekt mit Optionen
+  ru: JSON-объект с параметрами
+  zh-CN: 选项的 JSON 对象
+policy.definition_placeholder:
+  en: '{"message-ttl": 60000, "dead-letter-exchange": "dlx"}'
+  de: '{"message-ttl": 60000, "dead-letter-exchange": "dlx"}'
+  ru: '{"message-ttl": 60000, "dead-letter-exchange": "dlx"}'
+  zh-CN: '{"message-ttl": 60000, "dead-letter-exchange": "dlx"}'
+policy.error.pattern:
+  en: Enter a pattern.
+  de: Geben Sie ein Muster ein.
+  ru: Введите шаблон.
+  zh-CN: 请输入模式。
+policy.error.definition:
+  en: The definition must be a JSON object with at least one option.
+  de: Die Definition muss ein JSON-Objekt mit mindestens einer Option sein.
+  ru: Определение должно быть JSON-объектом хотя бы с одним параметром.
+  zh-CN: 定义必须是至少包含一个选项的 JSON 对象。
+policy.error.operator_target:
+  en: Operator policies apply to queues only.
+  de: Operator-Policies gelten nur für Queues.
+  ru: Политики оператора применяются только к очередям.
+  zh-CN: 运维策略仅适用于队列。
+policy.error.priority:
+  en: The priority is a whole number.
+  de: Die Priorität ist eine ganze Zahl.
+  ru: Приоритет — целое число.
+  zh-CN: 优先级必须为整数。
+policy.saved:
+  en: "Policy %{name} saved."
+  de: "Policy %{name} gespeichert."
+  ru: "Политика %{name} сохранена."
+  zh-CN: 已保存策略 %{name}。
+policy.delete_title:
+  en: "Delete policy %{name} in %{vhost}?"
+  de: "Policy %{name} in %{vhost} löschen?"
+  ru: "Удалить политику %{name} в %{vhost}?"
+  zh-CN: 删除 %{vhost} 中的策略 %{name}？
+policy.delete_operator_title:
+  en: "Delete operator policy %{name} in %{vhost}?"
+  de: "Operator-Policy %{name} in %{vhost} löschen?"
+  ru: "Удалить политику оператора %{name} в %{vhost}?"
+  zh-CN: 删除 %{vhost} 中的运维策略 %{name}？
+policy.delete_description:
+  en: Matching queues and exchanges lose its options right away, unless another policy sets them.
+  de: Passende Queues und Exchanges verlieren ihre Optionen sofort, sofern keine andere Policy sie setzt.
+  ru: Подходящие очереди и обменники сразу теряют её параметры, если их не задаёт другая политика.
+  zh-CN: 匹配的队列和交换机会立即失去这些选项，除非另有策略设置。
+policy.delete_ok:
+  en: Delete policy
+  de: Policy löschen
+  ru: Удалить политику
+  zh-CN: 删除策略
+policy.deleted:
+  en: "Policy %{name} deleted."
+  de: "Policy %{name} gelöscht."
+  ru: "Политика %{name} удалена."
+  zh-CN: 已删除策略 %{name}。
+
+cluster.name:
+  en: Cluster name
+  de: Clustername
+  ru: Имя кластера
+  zh-CN: 集群名称
+cluster.name_hint:
+  en: Shown to clients and in monitoring tools
+  de: Wird Clients und Monitoring-Werkzeugen angezeigt
+  ru: Видно клиентам и в инструментах мониторинга
+  zh-CN: 显示给客户端和监控工具
+cluster.rename:
+  en: Rename
+  de: Umbenennen
+  ru: Переименовать
+  zh-CN: 重命名
+cluster.renamed:
+  en: "Cluster renamed to %{name}."
+  de: "Cluster in %{name} umbenannt."
+  ru: "Кластер переименован в %{name}."
+  zh-CN: 集群已重命名为 %{name}。
+
+flag.section:
+  en: Feature flags
+  de: Feature-Flags
+  ru: Флаги функций
+  zh-CN: 功能开关
+flag.help:
+  en: Feature flags turn on what every node in the cluster supports. An enabled flag cannot be disabled again.
+  de: Feature-Flags schalten ein, was alle Knoten im Cluster unterstützen. Ein aktiviertes Flag lässt sich nicht wieder deaktivieren.
+  ru: Флаги функций включают то, что поддерживают все узлы кластера. Включённый флаг нельзя выключить.
+  zh-CN: 功能开关用于启用集群所有节点都支持的功能。开关启用后无法再关闭。
+flag.state.enabled:
+  en: Enabled
+  de: Aktiv
+  ru: Включён
+  zh-CN: 已启用
+flag.state.disabled:
+  en: Disabled
+  de: Inaktiv
+  ru: Выключен
+  zh-CN: 未启用
+flag.enable:
+  en: Enable
+  de: Aktivieren
+  ru: Включить
+  zh-CN: 启用
+flag.enable_title:
+  en: "Enable feature flag %{name}?"
+  de: "Feature-Flag %{name} aktivieren?"
+  ru: "Включить флаг %{name}?"
+  zh-CN: 启用功能开关 %{name}？
+flag.enable_description:
+  en: It is enabled on every node and cannot be disabled again. Nodes of older versions can no longer join the cluster.
+  de: Es wird auf allen Knoten aktiviert und lässt sich nicht wieder deaktivieren. Knoten älterer Versionen können dem Cluster danach nicht mehr beitreten.
+  ru: Он включится на всех узлах, и выключить его будет нельзя. Узлы более старых версий больше не смогут присоединиться к кластеру.
+  zh-CN: 该开关将在所有节点上启用且无法关闭。旧版本节点将无法再加入集群。
+flag.experimental_warning:
+  en: This flag is experimental and not meant for production.
+  de: Dieses Flag ist experimentell und nicht für den Produktivbetrieb gedacht.
+  ru: Этот флаг экспериментальный и не предназначен для продакшена.
+  zh-CN: 此开关为实验性功能，不适用于生产环境。
+flag.enable_ok:
+  en: Enable for good
+  de: Dauerhaft aktivieren
+  ru: Включить навсегда
+  zh-CN: 永久启用
+flag.enabled:
+  en: "Feature flag %{name} enabled."
+  de: "Feature-Flag %{name} aktiviert."
+  ru: "Флаг %{name} включён."
+  zh-CN: 已启用功能开关 %{name}。
+
+deprecated.section:
+  en: Deprecated features
+  de: Veraltete Funktionen
+  ru: Устаревшие функции
+  zh-CN: 已弃用的功能
+deprecated.help:
+  en: Features RabbitMQ is phasing out. "In use" means something on this broker still relies on it.
+  de: Funktionen, die RabbitMQ auslaufen lässt. „In Gebrauch“ heißt, dass etwas auf diesem Broker sie noch nutzt.
+  ru: Функции, от которых RabbitMQ отказывается. «Используется» значит, что что-то на этом брокере всё ещё на них опирается.
+  zh-CN: RabbitMQ 正在逐步淘汰的功能。“正在使用”表示此代理上仍有内容依赖它。
+deprecated.none:
+  en: This broker does not report deprecated features (RabbitMQ 3.13 and later do).
+  de: Dieser Broker meldet keine veralteten Funktionen (ab RabbitMQ 3.13).
+  ru: Этот брокер не сообщает об устаревших функциях (это делают RabbitMQ 3.13 и новее).
+  zh-CN: 此代理不报告已弃用的功能（RabbitMQ 3.13 及以上版本支持）。
+deprecated.permitted:
+  en: Permitted
+  de: Erlaubt
+  ru: Разрешена
+  zh-CN: 允许
+deprecated.denied:
+  en: Denied
+  de: Gesperrt
+  ru: Запрещена
+  zh-CN: 禁止
+deprecated.in_use:
+  en: In use
+  de: In Gebrauch
+  ru: Используется
+  zh-CN: 正在使用

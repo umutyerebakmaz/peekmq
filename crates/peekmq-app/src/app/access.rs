@@ -1,6 +1,6 @@
-//! The Admin page: users and virtual hosts, each with a list and a panel for
-//! the selected one (permissions, topic permissions, limits, nodes), and the
-//! dialogs that change them. Its data is read when the page opens and after
+//! The Admin page: users, virtual hosts and policies, each with a list and a
+//! panel for the selected one, cluster-wide settings (name, feature flags,
+//! deprecated features), and the dialogs that change them. Its data is read when the page opens and after
 //! every change, not on every poll: it rarely changes.
 
 use std::cmp::Ordering;
@@ -17,14 +17,15 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{
-    AccessData, ConnectionProfile, CoreError, LimitKind, LimitTarget, Limits, Permission,
-    TopicPermission, UserInfo, VhostInfo,
+    AccessData, ClusterSettings, ConnectionProfile, CoreError, LimitKind, LimitTarget, Limits,
+    Permission, PolicyInfo, PolicyKind, TopicPermission, UserInfo, VhostInfo,
 };
 use rust_i18n::t;
 
 use super::FormDone;
 use super::access_forms::{
-    Fixed, LimitsForm, PermissionForm, TopicPermissionForm, UserForm, VhostDefaults, VhostForm,
+    ClusterNameForm, Fixed, LimitsForm, PermissionForm, PolicyForm, TopicPermissionForm, UserForm,
+    VhostDefaults, VhostForm, policy_kind_label,
 };
 use super::detail_panel::{PANEL_WIDTH, message, rows, section_title, stat, text};
 use crate::client_tables::{Cell, ColumnSpec, ListRow, ListTable};
@@ -35,6 +36,8 @@ use crate::{error_text, format, runtime};
 enum Section {
     Users,
     Vhosts,
+    Policies,
+    Cluster,
 }
 
 /// A change the user confirms in an alert first.
@@ -55,6 +58,15 @@ enum Action {
         vhost: String,
         node: String,
     },
+    DeletePolicy {
+        kind: PolicyKind,
+        vhost: String,
+        name: String,
+    },
+    EnableFlag {
+        name: String,
+        experimental: bool,
+    },
 }
 
 impl Action {
@@ -73,6 +85,12 @@ impl Action {
             Self::RestartVhost { vhost, node } => {
                 peekmq_core::restart_vhost(&profile, &vhost, &node).await
             }
+            Self::DeletePolicy { kind, vhost, name } => {
+                peekmq_core::delete_policy(&profile, kind, &vhost, &name).await
+            }
+            Self::EnableFlag { name, .. } => {
+                peekmq_core::enable_feature_flag(&profile, &name).await
+            }
         }
     }
 
@@ -89,6 +107,8 @@ impl Action {
             Self::RestartVhost { vhost, node } => {
                 t!("vhost.restarted", name = vhost, node = node)
             }
+            Self::DeletePolicy { name, .. } => t!("policy.deleted", name = name),
+            Self::EnableFlag { name, .. } => t!("flag.enabled", name = name),
         }
         .into()
     }
@@ -102,8 +122,13 @@ pub struct AccessPage {
     section: Section,
     users: Entity<TableState<ListTable<UserInfo>>>,
     vhosts: Entity<TableState<ListTable<VhostInfo>>>,
+    policy_table: Entity<TableState<ListTable<PolicyInfo>>>,
+    policies: Option<Vec<PolicyInfo>>,
+    cluster: Option<ClusterSettings>,
     selected_user: Option<String>,
     selected_vhost: Option<String>,
+    /// [`PolicyInfo::id`] of the selected policy.
+    selected_policy: Option<String>,
     _load: Option<Task<()>>,
     _form_events: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
@@ -113,6 +138,13 @@ impl AccessPage {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let users = cx.new(|cx| TableState::new(ListTable::default(), window, cx));
         let vhosts = cx.new(|cx| TableState::new(ListTable::default(), window, cx));
+        let policy_table = cx.new(|cx| TableState::new(ListTable::default(), window, cx));
+        let policy_events = cx.subscribe(&policy_table, |this, table, event, cx| {
+            if let TableEvent::SelectRow(row) = event {
+                this.selected_policy = table.read(cx).delegate().key_at(*row);
+                cx.notify();
+            }
+        });
         let user_events = cx.subscribe(&users, |this, table, event, cx| {
             if let TableEvent::SelectRow(row) = event {
                 this.selected_user = table.read(cx).delegate().key_at(*row);
@@ -133,11 +165,15 @@ impl AccessPage {
             section: Section::Users,
             users,
             vhosts,
+            policy_table,
+            policies: None,
+            cluster: None,
             selected_user: None,
             selected_vhost: None,
+            selected_policy: None,
             _load: None,
             _form_events: None,
-            _subscriptions: vec![user_events, vhost_events],
+            _subscriptions: vec![user_events, vhost_events, policy_events],
         }
     }
 
@@ -146,9 +182,12 @@ impl AccessPage {
     pub fn set_profile(&mut self, profile: Option<ConnectionProfile>, cx: &mut Context<Self>) {
         self.profile = profile;
         self.data = None;
+        self.policies = None;
+        self.cluster = None;
         self.error = None;
         self.selected_user = None;
         self.selected_vhost = None;
+        self.selected_policy = None;
         self._load = None;
         self.loading = false;
         self.fill_tables(cx);
@@ -163,16 +202,36 @@ impl AccessPage {
         cx.notify();
         self._load = Some(cx.spawn(async move |this, cx| {
             let result = runtime()
-                .spawn(async move { peekmq_core::load_access(&profile).await })
+                .spawn(async move {
+                    tokio::join!(
+                        peekmq_core::load_access(&profile),
+                        peekmq_core::load_policies(&profile),
+                        peekmq_core::load_cluster_settings(&profile),
+                    )
+                })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.loading = false;
+                this.error = None;
+                // Each part shows what it could read; the first error is shown.
+                let fail = |err: &CoreError, this: &mut Self| {
+                    this.error.get_or_insert_with(|| error_text(err));
+                };
                 match result {
-                    Ok(Ok(data)) => {
-                        this.data = Some(data);
-                        this.error = None;
+                    Ok((access, policies, cluster)) => {
+                        match access {
+                            Ok(data) => this.data = Some(data),
+                            Err(err) => fail(&err, this),
+                        }
+                        match policies {
+                            Ok(p) => this.policies = Some(p),
+                            Err(err) => fail(&err, this),
+                        }
+                        match cluster {
+                            Ok(c) => this.cluster = Some(c),
+                            Err(err) => fail(&err, this),
+                        }
                     }
-                    Ok(Err(err)) => this.error = Some(error_text(&err)),
                     Err(join) => this.error = Some(t!("error.task", reason = join).into()),
                 }
                 this.fill_tables(cx);
@@ -187,6 +246,10 @@ impl AccessPage {
             table.refresh(cx);
         });
         self.vhosts.update(cx, |table, cx| {
+            table.delegate_mut().set_query(query.clone());
+            table.refresh(cx);
+        });
+        self.policy_table.update(cx, |table, cx| {
             table.delegate_mut().set_query(query);
             table.refresh(cx);
         });
@@ -197,6 +260,7 @@ impl AccessPage {
     pub fn refresh_tables(&mut self, cx: &mut Context<Self>) {
         self.users.update(cx, |table, cx| table.refresh(cx));
         self.vhosts.update(cx, |table, cx| table.refresh(cx));
+        self.policy_table.update(cx, |table, cx| table.refresh(cx));
     }
 
     fn fill_tables(&mut self, cx: &mut Context<Self>) {
@@ -233,6 +297,21 @@ impl AccessPage {
                 None => table.clear_selection(cx),
             }
         });
+        let policies = self.policies.clone().unwrap_or_default();
+        if let Some(id) = &self.selected_policy
+            && !policies.iter().any(|p| &p.id() == id)
+        {
+            self.selected_policy = None;
+        }
+        let policy = self.selected_policy.clone();
+        self.policy_table.update(cx, |table, cx| {
+            table.delegate_mut().set_items(policies);
+            table.refresh(cx);
+            match policy.and_then(|p| table.delegate().row_of(&p)) {
+                Some(row) => table.set_selected_row(row, cx),
+                None => table.clear_selection(cx),
+            }
+        });
     }
 
     fn user(&self) -> Option<&UserInfo> {
@@ -243,6 +322,11 @@ impl AccessPage {
     fn vhost(&self) -> Option<&VhostInfo> {
         let name = self.selected_vhost.as_ref()?;
         self.data.as_ref()?.vhosts.iter().find(|v| &v.name == name)
+    }
+
+    fn policy(&self) -> Option<&PolicyInfo> {
+        let id = self.selected_policy.as_ref()?;
+        self.policies.as_ref()?.iter().find(|p| &p.id() == id)
     }
 
     fn own_user(&self) -> Option<&str> {
@@ -383,6 +467,40 @@ impl AccessPage {
         self.open_form(title, form, window, cx);
     }
 
+    fn open_policy_form(&mut self, edit: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(profile) = self.profile.clone() else {
+            return;
+        };
+        let existing = match edit {
+            true => match self.policy() {
+                Some(p) => Some(p.clone()),
+                None => return,
+            },
+            false => None,
+        };
+        let vhosts = self
+            .data
+            .as_ref()
+            .map(|d| d.vhosts.iter().map(|v| v.name.clone()).collect())
+            .unwrap_or_else(|| vec!["/".to_string()]);
+        let title = match &existing {
+            Some(p) => t!("policy.edit_title", name = p.name),
+            None => t!("policy.new"),
+        }
+        .to_string();
+        let form = cx.new(|cx| PolicyForm::new(profile, vhosts, existing, window, cx));
+        self.open_form(title, form, window, cx);
+    }
+
+    fn open_cluster_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(profile), Some(cluster)) = (self.profile.clone(), self.cluster.as_ref()) else {
+            return;
+        };
+        let current = cluster.cluster_name.clone();
+        let form = cx.new(|cx| ClusterNameForm::new(profile, &current, window, cx));
+        self.open_form(t!("cluster.rename").into(), form, window, cx);
+    }
+
     /// Shows what `action` will do and runs it once confirmed.
     fn confirm(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         let own = self.own_user().unwrap_or_default().to_string();
@@ -429,6 +547,30 @@ impl AccessPage {
                 t!("vhost.restart_description").to_string(),
                 t!("vhost.restart_ok"),
                 false,
+            ),
+            Action::DeletePolicy { kind, vhost, name } => (
+                match kind {
+                    PolicyKind::User => t!("policy.delete_title", name = name, vhost = vhost),
+                    PolicyKind::Operator => {
+                        t!("policy.delete_operator_title", name = name, vhost = vhost)
+                    }
+                },
+                t!("policy.delete_description").to_string(),
+                t!("policy.delete_ok"),
+                true,
+            ),
+            Action::EnableFlag { name, experimental } => (
+                t!("flag.enable_title", name = name),
+                match experimental {
+                    true => format!(
+                        "{} {}",
+                        t!("flag.enable_description"),
+                        t!("flag.experimental_warning")
+                    ),
+                    false => t!("flag.enable_description").to_string(),
+                },
+                t!("flag.enable_ok"),
+                true,
             ),
         };
         let locks_out = match &action {
@@ -502,9 +644,11 @@ impl AccessPage {
                     cx.notify();
                 }))
         };
-        let (new_id, new_label) = match section {
-            Section::Users => ("new-user", t!("user.new")),
-            Section::Vhosts => ("new-vhost", t!("vhost.new")),
+        let new = match section {
+            Section::Users => Some(("new-user", t!("user.new"))),
+            Section::Vhosts => Some(("new-vhost", t!("vhost.new"))),
+            Section::Policies => Some(("new-policy", t!("policy.new"))),
+            Section::Cluster => None,
         };
         h_flex()
             .gap_2()
@@ -513,7 +657,13 @@ impl AccessPage {
                 h_flex()
                     .gap_1()
                     .child(tab("users", t!("admin.users").into(), Section::Users))
-                    .child(tab("vhosts", t!("admin.vhosts").into(), Section::Vhosts)),
+                    .child(tab("vhosts", t!("admin.vhosts").into(), Section::Vhosts))
+                    .child(tab(
+                        "policies",
+                        t!("admin.policies").into(),
+                        Section::Policies,
+                    ))
+                    .child(tab("cluster", t!("admin.cluster").into(), Section::Cluster)),
             )
             .child(
                 h_flex()
@@ -526,17 +676,19 @@ impl AccessPage {
                             .loading(self.loading)
                             .on_click(cx.listener(|this, _, _, cx| this.load(cx))),
                     )
-                    .child(
-                        Button::new(new_id)
-                            .label(new_label)
+                    .children(new.map(|(id, label)| {
+                        Button::new(id)
+                            .label(label)
                             .small()
                             .primary()
                             .disabled(self.data.is_none())
                             .on_click(cx.listener(move |this, _, window, cx| match section {
                                 Section::Users => this.open_user_form(false, window, cx),
                                 Section::Vhosts => this.open_vhost_form(false, window, cx),
-                            })),
-                    ),
+                                Section::Policies => this.open_policy_form(false, window, cx),
+                                Section::Cluster => {}
+                            }))
+                    })),
             )
     }
 
@@ -1055,6 +1207,243 @@ impl AccessPage {
             cx,
         ))
     }
+
+    fn render_policy_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let p = self.policy()?.clone();
+        let theme = cx.theme().clone();
+        let definition = v_flex()
+            .rounded_md()
+            .border_1()
+            .border_color(theme.border)
+            .children(p.definition.iter().enumerate().map(|(ix, (key, value))| {
+                h_flex()
+                    .px_3()
+                    .py_1p5()
+                    .gap_3()
+                    .justify_between()
+                    .text_sm()
+                    .when(ix > 0, |row| row.border_t_1().border_color(theme.border))
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_color(theme.muted_foreground)
+                            .child(key.clone()),
+                    )
+                    .child(div().min_w_0().text_right().child(value.clone()))
+            }));
+        let body = v_flex()
+            .gap_3()
+            .child(section_title(&t!("detail.section.details"), cx))
+            .child(rows(
+                vec![
+                    (
+                        t!("policy.kind_label").into(),
+                        text(policy_kind_label(p.kind)),
+                    ),
+                    (t!("policy.pattern").into(), text(p.pattern.clone())),
+                    (t!("policy.apply_to").into(), text(p.apply_to.clone())),
+                    (t!("policy.priority").into(), text(p.priority.to_string())),
+                ],
+                cx,
+            ))
+            .child(section_title(&t!("policy.definition"), cx))
+            .child(definition)
+            .when(p.kind == PolicyKind::Operator, |this| {
+                this.child(message(&t!("policy.kind.operator_hint"), cx))
+            })
+            .into_any_element();
+        let action = Action::DeletePolicy {
+            kind: p.kind,
+            vhost: p.vhost.clone(),
+            name: p.name.clone(),
+        };
+        let actions =
+            vec![
+                Button::new("edit-policy")
+                    .label(t!("admin.edit"))
+                    .xsmall()
+                    .outline()
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.open_policy_form(true, window, cx)),
+                    )
+                    .into_any_element(),
+                Button::new("delete-policy")
+                    .label(t!("detail.delete"))
+                    .xsmall()
+                    .danger()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.confirm(action.clone(), window, cx)
+                    }))
+                    .into_any_element(),
+            ];
+        Some(self.panel(
+            p.name.clone(),
+            Some(t!("detail.vhost", vhost = p.vhost).to_string()),
+            actions,
+            body,
+            |this, cx| {
+                this.selected_policy = None;
+                this.policy_table.update(cx, |t, cx| t.clear_selection(cx));
+                cx.notify();
+            },
+            cx,
+        ))
+    }
+
+    /// Cluster name, feature flags and deprecated features, one scrolling
+    /// column.
+    fn render_cluster(&self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(c) = self.cluster.clone() else {
+            return message(&t!("admin.loading"), cx);
+        };
+        let theme = cx.theme().clone();
+        let card = || v_flex().rounded_md().border_1().border_color(theme.border);
+        let name = h_flex()
+            .p_3()
+            .gap_3()
+            .justify_between()
+            .rounded_md()
+            .border_1()
+            .border_color(theme.border)
+            .child(
+                v_flex()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(t!("cluster.name")),
+                    )
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(c.cluster_name.clone()),
+                    ),
+            )
+            .child(
+                Button::new("rename-cluster")
+                    .label(t!("cluster.rename"))
+                    .xsmall()
+                    .outline()
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.open_cluster_name(window, cx)),
+                    ),
+            );
+
+        let flags =
+            card().children(c.feature_flags.iter().enumerate().map(|(ix, f)| {
+                let action = Action::EnableFlag {
+                    name: f.name.clone(),
+                    experimental: f.experimental(),
+                };
+                let state = match f.state.as_str() {
+                    "enabled" => Tag::success().xsmall().child(t!("flag.state.enabled")),
+                    "disabled" => Tag::warning().xsmall().child(t!("flag.state.disabled")),
+                    other => Tag::secondary().xsmall().child(other.to_string()),
+                };
+                h_flex()
+                    .px_3()
+                    .py_2()
+                    .gap_3()
+                    .justify_between()
+                    .when(ix > 0, |row| row.border_t_1().border_color(theme.border))
+                    .child(
+                        v_flex()
+                            .min_w_0()
+                            .child(h_flex().gap_2().text_sm().child(f.name.clone()).when(
+                                f.experimental(),
+                                |this| {
+                                    this.child(Tag::secondary().xsmall().child(f.stability.clone()))
+                                },
+                            ))
+                            .when(!f.description.is_empty(), |this| {
+                                this.child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.muted_foreground)
+                                        .child(f.description.clone()),
+                                )
+                            }),
+                    )
+                    .child(
+                        h_flex()
+                            .flex_none()
+                            .gap_2()
+                            .child(state)
+                            .when(f.can_enable(), |this| {
+                                this.child(
+                                    Button::new(("enable-flag", ix))
+                                        .label(t!("flag.enable"))
+                                        .xsmall()
+                                        .outline()
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            this.confirm(action.clone(), window, cx)
+                                        })),
+                                )
+                            }),
+                    )
+            }));
+
+        let deprecated = match c.deprecated_features.is_empty() {
+            true => message(&t!("deprecated.none"), cx),
+            false => card()
+                .children(c.deprecated_features.iter().enumerate().map(|(ix, d)| {
+                    let state = match d.state.as_str() {
+                        "permitted" => Tag::secondary().xsmall().child(t!("deprecated.permitted")),
+                        _ => Tag::secondary().xsmall().child(t!("deprecated.denied")),
+                    };
+                    h_flex()
+                        .px_3()
+                        .py_2()
+                        .gap_3()
+                        .justify_between()
+                        .when(ix > 0, |row| row.border_t_1().border_color(theme.border))
+                        .child(
+                            v_flex()
+                                .min_w_0()
+                                .child(div().text_sm().child(d.name.clone()))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.muted_foreground)
+                                        .child(d.phase.replace('_', " ")),
+                                ),
+                        )
+                        .child(
+                            h_flex()
+                                .flex_none()
+                                .gap_2()
+                                .when(d.in_use, |this| {
+                                    this.child(
+                                        Tag::danger().xsmall().child(t!("deprecated.in_use")),
+                                    )
+                                })
+                                .child(state),
+                        )
+                }))
+                .into_any_element(),
+        };
+
+        div()
+            .id("cluster-scroll")
+            .size_full()
+            .overflow_y_scroll()
+            .child(
+                h_flex().w_full().justify_center().child(
+                    v_flex()
+                        .w(px(760.))
+                        .gap_3()
+                        .pb_6()
+                        .child(name)
+                        .child(section_title(&t!("flag.section"), cx))
+                        .child(help(&t!("flag.help"), cx))
+                        .child(flags)
+                        .child(section_title(&t!("deprecated.section"), cx))
+                        .child(help(&t!("deprecated.help"), cx))
+                        .child(deprecated),
+                ),
+            )
+            .into_any_element()
+    }
 }
 
 impl Render for AccessPage {
@@ -1070,6 +1459,13 @@ impl Render for AccessPage {
                     .into_any_element(),
                 self.render_vhost_panel(cx),
             ),
+            Section::Policies => (
+                DataTable::new(&self.policy_table)
+                    .stripe(false)
+                    .into_any_element(),
+                self.render_policy_panel(cx),
+            ),
+            Section::Cluster => (self.render_cluster(cx), None),
         };
         let error = self.error.clone().map(|e| {
             div()
@@ -1091,6 +1487,14 @@ impl Render for AccessPage {
                     .children(panel),
             )
     }
+}
+
+/// A short muted explanation under a section title.
+fn help(text: &str, cx: &App) -> impl IntoElement {
+    div()
+        .text_sm()
+        .text_color(cx.theme().muted_foreground)
+        .child(text.to_string())
 }
 
 /// An empty pattern matches nothing; say so instead of showing a blank.
@@ -1223,6 +1627,65 @@ impl ListRow for VhostInfo {
 
     fn empty_text() -> String {
         t!("admin.loading").into()
+    }
+}
+
+impl ListRow for PolicyInfo {
+    fn columns() -> Vec<ColumnSpec> {
+        vec![
+            spec("name", t!("policy.name"), 200., false),
+            spec("vhost", t!("column.vhost"), 130., false),
+            spec("kind", t!("policy.kind_label"), 150., false),
+            spec("pattern", t!("policy.pattern"), 180., false),
+            spec("apply", t!("policy.apply_to"), 130., false),
+            spec("priority", t!("policy.priority"), 90., true),
+            spec("definition", t!("policy.definition"), 320., false),
+        ]
+    }
+
+    fn cell(&self, col: usize) -> Cell {
+        match col {
+            0 => Cell::Text(self.name.clone()),
+            1 => Cell::Muted(self.vhost.clone()),
+            2 => Cell::Muted(policy_kind_label(self.kind)),
+            3 => Cell::Muted(self.pattern.clone()),
+            4 => Cell::Muted(self.apply_to.clone()),
+            5 => Cell::Number {
+                text: self.priority.to_string(),
+                zero: self.priority == 0,
+            },
+            _ => Cell::Muted(
+                self.definition
+                    .iter()
+                    .map(|(k, v)| format!("{k}={v}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            ),
+        }
+    }
+
+    fn compare(&self, other: &Self, col: usize) -> Ordering {
+        match col {
+            0 => self.name.cmp(&other.name),
+            1 => self.vhost.cmp(&other.vhost),
+            2 => self.kind.cmp(&other.kind),
+            3 => self.pattern.cmp(&other.pattern),
+            4 => self.apply_to.cmp(&other.apply_to),
+            5 => self.priority.cmp(&other.priority),
+            _ => self.definition.cmp(&other.definition),
+        }
+    }
+
+    fn matches(&self, query: &str) -> bool {
+        PolicyInfo::matches(self, query)
+    }
+
+    fn key(&self) -> String {
+        self.id()
+    }
+
+    fn empty_text() -> String {
+        t!("policy.none").into()
     }
 }
 

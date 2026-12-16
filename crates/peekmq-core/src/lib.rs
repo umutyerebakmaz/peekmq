@@ -18,6 +18,7 @@ mod messages;
 mod moving;
 mod overview;
 mod peek;
+mod policies;
 mod queues;
 mod tap;
 
@@ -61,6 +62,11 @@ pub use overview::{
     plan_import,
 };
 pub use peek::{AmqpOptions, MAX_PEEK, PeekedMessage, StreamStart, amqp_uri, peek_stream};
+pub use policies::{
+    ApplyTo, ClusterSettings, DeprecatedFeature, FeatureFlag, PolicyInfo, PolicyInput,
+    PolicyInputError, PolicyKind, delete_policy, enable_feature_flag, load_cluster_settings,
+    load_policies, save_policy, set_cluster_name,
+};
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
 pub use tap::{TAP_BACKLOG, Tap, TapBinding, start_tap, tap_bindings};
 
@@ -141,6 +147,8 @@ pub enum CoreError {
     ChannelMissing(String),
     #[error("invalid input: {0}")]
     Access(AccessInputError),
+    #[error("invalid policy: {0}")]
+    Policy(PolicyInputError),
     #[error("no user named \"{0}\"")]
     UserMissing(String),
     #[error("{0}")]
