@@ -1896,3 +1896,290 @@ close.error.too_long:
   de: "Der Grund ist zu lang (höchstens %{max} Zeichen)."
   ru: "Причина слишком длинная (не более %{max} символов)."
   zh-CN: "原因过长（最多 %{max} 个字符）。"
+
+# Overview
+page.overview:
+  en: Overview
+  de: Übersicht
+  ru: Обзор
+  zh-CN: 概览
+overview.nodes:
+  en: Nodes
+  de: Knoten
+  ru: Узлы
+  zh-CN: 节点
+overview.churn:
+  en: Churn
+  de: Fluktuation
+  ru: Оборот объектов
+  zh-CN: 变动
+overview.ports:
+  en: Listening ports
+  de: Offene Ports
+  ru: Прослушиваемые порты
+  zh-CN: 监听端口
+overview.contexts:
+  en: Web contexts
+  de: Web-Kontexte
+  ru: Веб-контексты
+  zh-CN: Web 上下文
+overview.definitions:
+  en: Definitions
+  de: Definitionen
+  ru: Определения
+  zh-CN: 定义
+node.down:
+  en: Not running
+  de: Läuft nicht
+  ru: Не запущен
+  zh-CN: 未运行
+node.mem_alarm:
+  en: Memory alarm
+  de: Speicheralarm
+  ru: Тревога по памяти
+  zh-CN: 内存告警
+node.disk_alarm:
+  en: Disk alarm
+  de: Festplattenalarm
+  ru: Тревога по диску
+  zh-CN: 磁盘告警
+node.partitioned:
+  en: "Cannot reach: %{nodes}"
+  de: "Nicht erreichbar: %{nodes}"
+  ru: "Недоступны: %{nodes}"
+  zh-CN: "无法连接：%{nodes}"
+node.draining:
+  en: Maintenance mode
+  de: Wartungsmodus
+  ru: Режим обслуживания
+  zh-CN: 维护模式
+node.memory:
+  en: Memory (used / limit)
+  de: Speicher (belegt / Grenze)
+  ru: Память (занято / предел)
+  zh-CN: 内存（已用 / 上限）
+node.disk:
+  en: Disk
+  de: Festplatte
+  ru: Диск
+  zh-CN: 磁盘
+node.disk_value:
+  en: "%{free} free, limit %{limit}"
+  de: "%{free} frei, Grenze %{limit}"
+  ru: "свободно %{free}, предел %{limit}"
+  zh-CN: "可用 %{free}，下限 %{limit}"
+node.fds:
+  en: File descriptors
+  de: Dateideskriptoren
+  ru: Файловые дескрипторы
+  zh-CN: 文件描述符
+node.sockets:
+  en: Sockets
+  de: Sockets
+  ru: Сокеты
+  zh-CN: 套接字
+node.processes:
+  en: Erlang processes
+  de: Erlang-Prozesse
+  ru: Процессы Erlang
+  zh-CN: Erlang 进程
+node.uptime:
+  en: "Uptime: %{value}"
+  de: "Laufzeit: %{value}"
+  ru: "Время работы: %{value}"
+  zh-CN: "运行时间：%{value}"
+node.cores:
+  en: "Cores: %{count}"
+  de: "Kerne: %{count}"
+  ru: "Ядра: %{count}"
+  zh-CN: "核心：%{count}"
+node.run_queue:
+  en: "Run queue: %{count}"
+  de: "Run-Queue: %{count}"
+  ru: "Очередь выполнения: %{count}"
+  zh-CN: "运行队列：%{count}"
+uptime.days:
+  en: "%{days} d %{hours} h"
+  de: "%{days} T %{hours} Std."
+  ru: "%{days} д %{hours} ч"
+  zh-CN: "%{days} 天 %{hours} 小时"
+uptime.hours:
+  en: "%{hours} h %{minutes} min"
+  de: "%{hours} Std. %{minutes} Min."
+  ru: "%{hours} ч %{minutes} мин"
+  zh-CN: "%{hours} 小时 %{minutes} 分钟"
+uptime.minutes:
+  en: "%{minutes} min"
+  de: "%{minutes} Min."
+  ru: "%{minutes} мин"
+  zh-CN: "%{minutes} 分钟"
+churn.rate:
+  en: per s
+  de: pro s
+  ru: в с
+  zh-CN: 每秒
+churn.total:
+  en: Total
+  de: Gesamt
+  ru: Всего
+  zh-CN: 总计
+churn.connections_created:
+  en: Connections opened
+  de: Verbindungen geöffnet
+  ru: Подключений открыто
+  zh-CN: 打开的连接
+churn.connections_closed:
+  en: Connections closed
+  de: Verbindungen geschlossen
+  ru: Подключений закрыто
+  zh-CN: 关闭的连接
+churn.channels_created:
+  en: Channels opened
+  de: Kanäle geöffnet
+  ru: Каналов открыто
+  zh-CN: 打开的通道
+churn.channels_closed:
+  en: Channels closed
+  de: Kanäle geschlossen
+  ru: Каналов закрыто
+  zh-CN: 关闭的通道
+churn.queues_declared:
+  en: Queues declared
+  de: Queues deklariert
+  ru: Очередей объявлено
+  zh-CN: 声明的队列
+churn.queues_created:
+  en: Queues created
+  de: Queues erstellt
+  ru: Очередей создано
+  zh-CN: 创建的队列
+churn.queues_deleted:
+  en: Queues deleted
+  de: Queues gelöscht
+  ru: Очередей удалено
+  zh-CN: 删除的队列
+definitions.hint:
+  en: Users, virtual hosts, permissions, policies, queues, exchanges and bindings as one JSON file, for backups or for moving to another broker.
+  de: Benutzer, virtuelle Hosts, Berechtigungen, Policies, Queues, Exchanges und Bindings als eine JSON-Datei, als Sicherung oder zum Umzug auf einen anderen Broker.
+  ru: Пользователи, виртуальные хосты, права, политики, очереди, обменники и привязки в одном JSON-файле — для резервной копии или переноса на другой брокер.
+  zh-CN: 用户、虚拟主机、权限、策略、队列、交换机和绑定保存为一个 JSON 文件，可用于备份或迁移到另一个代理。
+definitions.secret_warning:
+  en: The export holds user password hashes. Keep the file private.
+  de: Der Export enthält Passwort-Hashes der Benutzer. Halte die Datei privat.
+  ru: Экспорт содержит хеши паролей пользователей. Храните файл в тайне.
+  zh-CN: 导出文件包含用户密码哈希，请妥善保管。
+definitions.export:
+  en: Export…
+  de: Exportieren…
+  ru: Экспорт…
+  zh-CN: 导出…
+definitions.import:
+  en: Import…
+  de: Importieren…
+  ru: Импорт…
+  zh-CN: 导入…
+definitions.exported:
+  en: "Definitions saved to %{path}"
+  de: "Definitionen gespeichert in %{path}"
+  ru: "Определения сохранены в %{path}"
+  zh-CN: "定义已保存到 %{path}"
+definitions.dialog_failed:
+  en: "The file dialog could not open: %{reason}"
+  de: "Der Dateidialog ließ sich nicht öffnen: %{reason}"
+  ru: "Не удалось открыть диалог выбора файла: %{reason}"
+  zh-CN: "无法打开文件对话框：%{reason}"
+definitions.empty:
+  en: The file has no definitions to import.
+  de: Die Datei enthält keine Definitionen zum Importieren.
+  ru: В файле нет определений для импорта.
+  zh-CN: 该文件中没有可导入的定义。
+definitions.confirm_title:
+  en: "Import \"%{file}\"?"
+  de: "„%{file}“ importieren?"
+  ru: "Импортировать «%{file}»?"
+  zh-CN: "导入“%{file}”？"
+definitions.plan_intro:
+  en: "The broker adds what is new and overwrites what already exists with the file's settings. Nothing is deleted."
+  de: "Der Broker fügt Neues hinzu und überschreibt Vorhandenes mit den Einstellungen aus der Datei. Nichts wird gelöscht."
+  ru: "Брокер добавит новое и перезапишет существующее настройками из файла. Ничего не удаляется."
+  zh-CN: "代理会添加新的内容，并用文件中的设置覆盖已存在的内容。不会删除任何内容。"
+definitions.plan_line:
+  en: "%{kind}: new %{new}, overwritten %{existing}"
+  de: "%{kind}: neu %{new}, überschrieben %{existing}"
+  ru: "%{kind}: новых %{new}, перезаписано %{existing}"
+  zh-CN: "%{kind}：新增 %{new}，覆盖 %{existing}"
+definitions.access_warning:
+  en: The file changes users or permissions. Check them first, or you may lock yourself or others out.
+  de: Die Datei ändert Benutzer oder Berechtigungen. Prüfe sie vorher, sonst sperrst du dich oder andere womöglich aus.
+  ru: Файл меняет пользователей или права. Проверьте их заранее, иначе можно лишить доступа себя или других.
+  zh-CN: 该文件会更改用户或权限。请先检查，否则可能导致你或他人无法访问。
+definitions.confirm_ok:
+  en: Import
+  de: Importieren
+  ru: Импортировать
+  zh-CN: 导入
+definitions.imported:
+  en: Definitions imported
+  de: Definitionen importiert
+  ru: Определения импортированы
+  zh-CN: 定义已导入
+definitions.kind.users:
+  en: Users
+  de: Benutzer
+  ru: Пользователи
+  zh-CN: 用户
+definitions.kind.vhosts:
+  en: Virtual hosts
+  de: Virtuelle Hosts
+  ru: Виртуальные хосты
+  zh-CN: 虚拟主机
+definitions.kind.permissions:
+  en: Permissions
+  de: Berechtigungen
+  ru: Права
+  zh-CN: 权限
+definitions.kind.topic_permissions:
+  en: Topic permissions
+  de: Topic-Berechtigungen
+  ru: Права на топики
+  zh-CN: 主题权限
+definitions.kind.parameters:
+  en: Parameters
+  de: Parameter
+  ru: Параметры
+  zh-CN: 参数
+definitions.kind.global_parameters:
+  en: Global parameters
+  de: Globale Parameter
+  ru: Глобальные параметры
+  zh-CN: 全局参数
+definitions.kind.policies:
+  en: Policies
+  de: Policies
+  ru: Политики
+  zh-CN: 策略
+definitions.kind.queues:
+  en: Queues
+  de: Queues
+  ru: Очереди
+  zh-CN: 队列
+definitions.kind.exchanges:
+  en: Exchanges
+  de: Exchanges
+  ru: Обменники
+  zh-CN: 交换机
+definitions.kind.bindings:
+  en: Bindings
+  de: Bindings
+  ru: Привязки
+  zh-CN: 绑定
+definitions.error.not_json:
+  en: The file is not valid JSON.
+  de: Die Datei ist kein gültiges JSON.
+  ru: Файл не является корректным JSON.
+  zh-CN: 该文件不是有效的 JSON。
+definitions.error.not_definitions:
+  en: The file is not a RabbitMQ definitions export.
+  de: Die Datei ist kein RabbitMQ-Definitionsexport.
+  ru: Файл не является экспортом определений RabbitMQ.
+  zh-CN: 该文件不是 RabbitMQ 定义导出文件。

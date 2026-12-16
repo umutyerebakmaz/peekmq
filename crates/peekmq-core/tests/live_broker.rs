@@ -400,6 +400,7 @@ async fn lists_inspects_and_closes_a_client_connection() {
             SnapshotExtras {
                 connections: true,
                 channels: true,
+                ..Default::default()
             },
         )
         .await
@@ -452,4 +453,61 @@ async fn lists_inspects_and_closes_a_client_connection() {
         tokio::time::sleep(std::time::Duration::from_millis(250)).await;
     }
     assert!(gone, "connection closed");
+}
+
+#[tokio::test]
+#[ignore = "needs a local RabbitMQ with the management plugin"]
+async fn reads_nodes_and_round_trips_definitions() {
+    use peekmq_core::{
+        DefinitionKind, QueueKey, SnapshotExtras, delete_queue, export_definitions,
+        import_definitions, load_queue_detail, load_snapshot_with, plan_import,
+    };
+
+    let profile = ConnectionProfile::local_default();
+    let snapshot = load_snapshot_with(
+        &profile,
+        SnapshotExtras {
+            overview: true,
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("snapshot");
+    let broker = snapshot.broker.expect("asked for the overview");
+    assert!(!broker.nodes.is_empty());
+    let node = &broker.nodes[0];
+    assert!(node.running && node.mem_limit > 0 && node.fd_total > 0 && node.uptime_ms > 0);
+    assert!(broker.listeners.iter().any(|l| l.port == 5672));
+    assert!(broker.churn.connections_created.total >= broker.churn.connections_closed.total);
+
+    // Everything exported already exists, so a re-import would add nothing.
+    let exported = export_definitions(&profile).await.expect("export");
+    let plan = plan_import(&profile, &exported).await.expect("plan");
+    assert!(plan.counts.iter().all(|(_, c)| c.new_entries() == 0));
+
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let name = format!("peekmq-live-defs-{nanos}");
+    let file = serde_json::json!({
+        "queues": [{"name": name, "vhost": "/", "durable": true, "auto_delete": false,
+                    "arguments": {"x-queue-type": "classic"}}]
+    })
+    .to_string();
+    let plan = plan_import(&profile, &file).await.expect("plan");
+    assert_eq!(plan.counts.len(), 1);
+    assert_eq!(plan.counts[0].0, DefinitionKind::Queues);
+    assert_eq!(plan.counts[0].1.new_entries(), 1);
+    assert!(!plan.touches_access());
+
+    import_definitions(&profile, &file).await.expect("import");
+    let key = QueueKey {
+        vhost: "/".into(),
+        name,
+    };
+    load_queue_detail(&profile, &key)
+        .await
+        .expect("imported queue exists");
+    delete_queue(&profile, &key).await.expect("cleanup");
 }
