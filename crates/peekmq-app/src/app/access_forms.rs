@@ -4,25 +4,26 @@
 use std::future::Future;
 
 use gpui_kit::component::{
-    ActiveTheme as _, Selectable as _, Sizable as _, WindowExt as _,
+    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, WindowExt as _,
     alert::Alert,
     button::{Button, ButtonVariants as _},
     checkbox::Checkbox,
     h_flex,
-    input::{Input, InputState},
+    input::{Input, InputState, Textarea, TextareaState},
     v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{
-    ConnectionProfile, CoreError, KNOWN_USER_TAGS, LimitKind, LimitTarget, Limits, Permission,
-    QueueType, TopicPermission, UserInput, VhostInput, clean_tags,
+    ApplyTo, ConnectionProfile, CoreError, KNOWN_USER_TAGS, LimitKind, LimitTarget, Limits,
+    Permission, PolicyInfo, PolicyInput, PolicyKind, QueueType, TopicPermission, UserInput,
+    VhostInput, clean_tags,
 };
 use rust_i18n::t;
 
 use super::FormDone;
 use super::form::field;
-use crate::i18n::{access_error_text, limit_label};
+use crate::i18n::{access_error_text, limit_label, policy_error_text};
 use crate::{error_text, runtime};
 
 /// Saving state every form shares.
@@ -828,5 +829,288 @@ impl Render for VhostForm {
                     })),
             )
             .child(footer(self, submit.into(), Self::submit, cx))
+    }
+}
+
+// ------------------------------------------------------------ policy
+
+pub struct PolicyForm {
+    profile: ConnectionProfile,
+    /// Editing keeps the kind, vhost and name.
+    editing: bool,
+    kind: PolicyKind,
+    vhosts: Vec<String>,
+    vhost: String,
+    name: Entity<InputState>,
+    pattern: Entity<InputState>,
+    apply_to: ApplyTo,
+    priority: Entity<InputState>,
+    definition: Entity<TextareaState>,
+    status: Status,
+}
+
+impl EventEmitter<FormDone> for PolicyForm {}
+
+impl HasStatus for PolicyForm {
+    fn status(&mut self) -> &mut Status {
+        &mut self.status
+    }
+}
+
+impl PolicyForm {
+    pub fn new(
+        profile: ConnectionProfile,
+        vhosts: Vec<String>,
+        existing: Option<PolicyInfo>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let e = existing.as_ref();
+        let vhost =
+            e.map(|p| p.vhost.clone())
+                .unwrap_or_else(|| match vhosts.iter().any(|v| v == "/") {
+                    true => "/".into(),
+                    false => vhosts.first().cloned().unwrap_or_default(),
+                });
+        let name = input(
+            window,
+            cx,
+            e.map_or("", |p| &p.name),
+            t!("policy.name_placeholder").into(),
+        );
+        let pattern = input(
+            window,
+            cx,
+            e.map_or("", |p| &p.pattern),
+            t!("policy.pattern_placeholder").into(),
+        );
+        let priority_text = e.map_or("0".to_string(), |p| p.priority.to_string());
+        let priority = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(priority_text)
+                .validate(|text, _| {
+                    text.chars()
+                        .enumerate()
+                        .all(|(i, c)| c.is_ascii_digit() || (i == 0 && c == '-'))
+                })
+        });
+        let definition_text = e.map(|p| p.definition_json.clone()).unwrap_or_default();
+        let definition = cx.new(|cx| {
+            let mut state =
+                TextareaState::new(window, cx).placeholder(t!("policy.definition_placeholder"));
+            state.set_value(definition_text, window, cx);
+            state
+        });
+        if existing.is_none() {
+            name.update(cx, |input, cx| input.focus(window, cx));
+        }
+        Self {
+            profile,
+            editing: existing.is_some(),
+            kind: e.map_or(PolicyKind::User, |p| p.kind),
+            vhosts,
+            vhost,
+            name,
+            pattern,
+            apply_to: e
+                .and_then(|p| ApplyTo::parse(&p.apply_to))
+                .unwrap_or(ApplyTo::Queues),
+            priority,
+            definition,
+            status: Status::default(),
+        }
+    }
+
+    fn submit(&mut self, cx: &mut Context<Self>) {
+        let priority = match value(&self.priority, cx).trim() {
+            "" => 0,
+            text => match text.parse::<i64>() {
+                Ok(n) => n,
+                Err(_) => return self.fail(t!("policy.error.priority").into(), cx),
+            },
+        };
+        let policy = PolicyInput {
+            kind: self.kind,
+            vhost: self.vhost.clone(),
+            name: value(&self.name, cx).trim().to_string(),
+            pattern: value(&self.pattern, cx),
+            apply_to: self.apply_to,
+            priority,
+            definition: self.definition.read(cx).value().to_string(),
+        };
+        if let Err(err) = policy.validate() {
+            return self.fail(policy_error_text(err), cx);
+        }
+        let done = t!("policy.saved", name = policy.name).to_string();
+        let profile = self.profile.clone();
+        self.save(
+            async move { peekmq_core::save_policy(&profile, &policy).await },
+            done,
+            cx,
+        );
+    }
+}
+
+pub fn policy_kind_label(kind: PolicyKind) -> String {
+    match kind {
+        PolicyKind::User => t!("policy.kind.user"),
+        PolicyKind::Operator => t!("policy.kind.operator"),
+    }
+    .into()
+}
+
+impl Render for PolicyForm {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let editing = self.editing;
+        let kinds = h_flex()
+            .gap_1()
+            .children(PolicyKind::ALL.into_iter().map(|kind| {
+                Button::new(SharedString::from(format!("kind-{kind:?}")))
+                    .label(policy_kind_label(kind))
+                    .xsmall()
+                    .outline()
+                    .selected(kind == self.kind)
+                    .disabled(editing)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.kind = kind;
+                        if !kind.targets().contains(&this.apply_to) {
+                            this.apply_to = ApplyTo::Queues;
+                        }
+                        cx.notify();
+                    }))
+            }));
+        let targets = h_flex()
+            .gap_1()
+            .flex_wrap()
+            .children(self.kind.targets().iter().map(|target| {
+                let target = *target;
+                Button::new(target.as_str())
+                    .label(target.as_str())
+                    .xsmall()
+                    .outline()
+                    .selected(target == self.apply_to)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.apply_to = target;
+                        cx.notify();
+                    }))
+            }));
+        let vhosts = match editing {
+            true => div().text_sm().child(self.vhost.clone()),
+            false => choices(
+                "vhost",
+                &self.vhosts,
+                &self.vhost,
+                |this: &mut Self, v| this.vhost = v,
+                cx,
+            ),
+        };
+        let kind_hint = match self.kind {
+            PolicyKind::User => t!("policy.kind.user_hint"),
+            PolicyKind::Operator => t!("policy.kind.operator_hint"),
+        };
+        v_flex()
+            .gap_3()
+            .child(field(
+                t!("policy.kind_label"),
+                None,
+                v_flex().gap_1().child(kinds).child(
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(kind_hint),
+                ),
+                cx,
+            ))
+            .child(field(t!("column.vhost"), None, vhosts, cx))
+            .child(field(
+                t!("policy.name"),
+                None,
+                match editing {
+                    true => div().text_sm().child(value(&self.name, cx)),
+                    false => div().child(Input::new(&self.name).aria_label(t!("policy.name"))),
+                },
+                cx,
+            ))
+            .child(field(
+                t!("policy.pattern"),
+                Some(t!("policy.pattern_hint").into()),
+                Input::new(&self.pattern),
+                cx,
+            ))
+            .child(field(t!("policy.apply_to"), None, targets, cx))
+            .child(field(
+                t!("policy.priority"),
+                Some(t!("policy.priority_hint").into()),
+                Input::new(&self.priority),
+                cx,
+            ))
+            .child(field(
+                t!("policy.definition"),
+                Some(t!("policy.definition_hint").into()),
+                Textarea::new(&self.definition).h(px(110.)),
+                cx,
+            ))
+            .child(footer(self, t!("common.save").into(), Self::submit, cx))
+    }
+}
+
+// ------------------------------------------------------------ cluster name
+
+pub struct ClusterNameForm {
+    profile: ConnectionProfile,
+    name: Entity<InputState>,
+    status: Status,
+}
+
+impl EventEmitter<FormDone> for ClusterNameForm {}
+
+impl HasStatus for ClusterNameForm {
+    fn status(&mut self) -> &mut Status {
+        &mut self.status
+    }
+}
+
+impl ClusterNameForm {
+    pub fn new(
+        profile: ConnectionProfile,
+        current: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let name = input(window, cx, current, String::new());
+        name.update(cx, |input, cx| input.focus(window, cx));
+        Self {
+            profile,
+            name,
+            status: Status::default(),
+        }
+    }
+
+    fn submit(&mut self, cx: &mut Context<Self>) {
+        let name = value(&self.name, cx).trim().to_string();
+        if name.is_empty() {
+            return self.fail(t!("access.error.empty_name").into(), cx);
+        }
+        let done = t!("cluster.renamed", name = name).to_string();
+        let profile = self.profile.clone();
+        self.save(
+            async move { peekmq_core::set_cluster_name(&profile, &name).await },
+            done,
+            cx,
+        );
+    }
+}
+
+impl Render for ClusterNameForm {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        v_flex()
+            .gap_3()
+            .child(field(
+                t!("cluster.name"),
+                Some(t!("cluster.name_hint").into()),
+                Input::new(&self.name).aria_label(t!("cluster.name")),
+                cx,
+            ))
+            .child(footer(self, t!("common.save").into(), Self::submit, cx))
     }
 }

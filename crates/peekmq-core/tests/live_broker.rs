@@ -645,3 +645,54 @@ async fn manages_users_vhosts_permissions_and_limits() {
     assert!(data.users.iter().all(|u| u.name != user));
     assert!(data.vhosts.iter().all(|v| v.name != vhost));
 }
+
+#[tokio::test]
+#[ignore = "needs a local RabbitMQ with the management plugin"]
+async fn manages_policies_and_reads_cluster_settings() {
+    use peekmq_core::{ApplyTo, PolicyInput, PolicyKind};
+
+    let admin = ConnectionProfile::local_default();
+    let name = "peekmq-test-policy";
+    for kind in PolicyKind::ALL {
+        let _ = peekmq_core::delete_policy(&admin, kind, "/", name).await;
+        peekmq_core::save_policy(
+            &admin,
+            &PolicyInput {
+                kind,
+                vhost: "/".into(),
+                name: name.into(),
+                pattern: "^peekmq-test\\.".into(),
+                apply_to: ApplyTo::Queues,
+                priority: 3,
+                definition: r#"{"max-length": 1000}"#.into(),
+            },
+        )
+        .await
+        .expect("save policy");
+    }
+    let policies = peekmq_core::load_policies(&admin).await.expect("policies");
+    let ours: Vec<_> = policies.iter().filter(|p| p.name == name).collect();
+    assert_eq!(ours.len(), 2);
+    assert!(
+        ours.iter()
+            .all(|p| p.priority == 3 && p.apply_to == "queues")
+    );
+    assert_eq!(ours[0].definition, [("max-length".into(), "1000".into())]);
+    for kind in PolicyKind::ALL {
+        peekmq_core::delete_policy(&admin, kind, "/", name)
+            .await
+            .expect("delete policy");
+    }
+    let policies = peekmq_core::load_policies(&admin).await.expect("reload");
+    assert!(policies.iter().all(|p| p.name != name));
+
+    let cluster = peekmq_core::load_cluster_settings(&admin)
+        .await
+        .expect("cluster settings");
+    assert!(!cluster.cluster_name.is_empty());
+    assert!(!cluster.feature_flags.is_empty());
+    // Setting the same name again changes nothing.
+    peekmq_core::set_cluster_name(&admin, &cluster.cluster_name)
+        .await
+        .expect("set cluster name");
+}
