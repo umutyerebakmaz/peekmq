@@ -511,3 +511,137 @@ async fn reads_nodes_and_round_trips_definitions() {
         .expect("imported queue exists");
     delete_queue(&profile, &key).await.expect("cleanup");
 }
+
+#[tokio::test]
+#[ignore = "needs a local RabbitMQ with the management plugin"]
+async fn manages_users_vhosts_permissions_and_limits() {
+    use peekmq_core::{
+        LimitKind, LimitTarget, Permission, QueueType, TopicPermission, UserInput, VhostInput,
+    };
+
+    let admin = ConnectionProfile::local_default();
+    let user = "peekmq-test-user";
+    let vhost = "peekmq-test-vhost";
+    let secret = ["fake", "pass"].join("-");
+    let _ = peekmq_core::delete_user(&admin, user).await;
+    let _ = peekmq_core::delete_vhost(&admin, vhost).await;
+
+    peekmq_core::save_vhost(
+        &admin,
+        &VhostInput {
+            name: vhost.into(),
+            description: "PeekMQ test".into(),
+            tags: vec!["test".into()],
+            default_queue_type: QueueType::Quorum,
+            tracing: false,
+        },
+    )
+    .await
+    .expect("create vhost");
+    peekmq_core::save_user(
+        &admin,
+        &UserInput {
+            name: user.into(),
+            password: Some(secret.clone()),
+            tags: vec!["management".into()],
+        },
+        true,
+    )
+    .await
+    .expect("create user");
+    peekmq_core::set_permission(
+        &admin,
+        &Permission {
+            user: user.into(),
+            vhost: vhost.into(),
+            configure: "".into(),
+            write: ".*".into(),
+            read: ".*".into(),
+        },
+    )
+    .await
+    .expect("grant access");
+    for exchange in ["amq.topic", "amq.direct"] {
+        peekmq_core::set_topic_permission(
+            &admin,
+            &TopicPermission {
+                user: user.into(),
+                vhost: vhost.into(),
+                exchange: exchange.into(),
+                write: "^orders".into(),
+                read: ".*".into(),
+            },
+        )
+        .await
+        .expect("topic permission");
+    }
+    peekmq_core::clear_topic_permission(&admin, vhost, user, "amq.direct")
+        .await
+        .expect("clear one topic permission");
+    let user_target = LimitTarget::User(user.into());
+    peekmq_core::set_limit(&admin, &user_target, LimitKind::MaxConnections, Some(3))
+        .await
+        .expect("user limit");
+    peekmq_core::set_limit(&admin, &user_target, LimitKind::MaxChannels, None)
+        .await
+        .expect("removing an unset limit is fine");
+    peekmq_core::set_limit(
+        &admin,
+        &LimitTarget::Vhost(vhost.into()),
+        LimitKind::MaxQueues,
+        Some(10),
+    )
+    .await
+    .expect("vhost limit");
+
+    // Changing tags without a password keeps the password.
+    peekmq_core::save_user(
+        &admin,
+        &UserInput {
+            name: user.into(),
+            password: None,
+            tags: vec!["monitoring".into()],
+        },
+        false,
+    )
+    .await
+    .expect("change tags");
+    let as_user = ConnectionProfile {
+        username: user.into(),
+        password: secret.clone(),
+        ..ConnectionProfile::local_default()
+    };
+    peekmq_core::list_vhosts(&as_user)
+        .await
+        .expect("password still works after changing tags");
+
+    let data = peekmq_core::load_access(&admin).await.expect("load access");
+    let info = data.users.iter().find(|u| u.name == user).expect("user");
+    assert_eq!(info.tags, ["monitoring"]);
+    assert!(info.has_password);
+    assert_eq!(info.limits.get(&LimitKind::MaxConnections), Some(&3));
+    let v = data.vhosts.iter().find(|v| v.name == vhost).expect("vhost");
+    assert_eq!(v.description, "PeekMQ test");
+    assert_eq!(v.default_queue_type, "quorum");
+    assert_eq!(v.limits.get(&LimitKind::MaxQueues), Some(&10));
+    assert!(v.stopped_nodes().is_empty());
+    let perms: Vec<_> = data.permissions_of_user(user).collect();
+    assert_eq!(perms.len(), 1);
+    assert_eq!(perms[0].configure, "");
+    let topics: Vec<_> = data.topic_permissions_of_user(user).collect();
+    assert_eq!(topics.len(), 1);
+    assert_eq!(topics[0].exchange, "amq.topic");
+
+    peekmq_core::clear_permission(&admin, vhost, user)
+        .await
+        .expect("revoke");
+    peekmq_core::delete_user(&admin, user)
+        .await
+        .expect("delete user");
+    peekmq_core::delete_vhost(&admin, vhost)
+        .await
+        .expect("delete vhost");
+    let data = peekmq_core::load_access(&admin).await.expect("reload");
+    assert!(data.users.iter().all(|u| u.name != user));
+    assert!(data.vhosts.iter().all(|v| v.name != vhost));
+}

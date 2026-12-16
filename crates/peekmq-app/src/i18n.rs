@@ -4,9 +4,9 @@
 //! `rust_i18n` locale, so switching here switches those too where it has them.
 
 use peekmq_core::{
-    ArgumentUnit, BindingInputError, CloseReasonError, CoreError, DefinitionsError,
-    ExchangeInputError, FeatureDetail, MAX_GET, MAX_REASON, MessageInputError, MoveInputError,
-    QueueInputError, QueueType,
+    AccessInputError, ArgumentUnit, BindingInputError, CloseReasonError, CoreError,
+    DefinitionsError, ExchangeInputError, FeatureDetail, LimitKind, MAX_GET, MAX_REASON,
+    MessageInputError, MoveInputError, QueueInputError, QueueType,
 };
 use rust_i18n::t;
 
@@ -103,7 +103,29 @@ pub fn error_text(err: &CoreError) -> String {
             t!("error.exchange_missing", name = key.name, vhost = key.vhost).into()
         }
         CoreError::NothingToTap => t!("error.nothing_to_tap").into(),
+        CoreError::Access(err) => access_error_text(*err),
+        CoreError::UserMissing(name) => t!("user.missing", name = name).into(),
     }
+}
+
+pub fn access_error_text(err: AccessInputError) -> String {
+    match err {
+        AccessInputError::EmptyName => t!("access.error.empty_name"),
+        AccessInputError::EmptyPassword => t!("access.error.empty_password"),
+        AccessInputError::TagWithComma => t!("access.error.tag_comma"),
+        AccessInputError::NoVhost => t!("access.error.no_vhost"),
+        AccessInputError::NoExchange => t!("access.error.no_exchange"),
+    }
+    .into()
+}
+
+pub fn limit_label(kind: LimitKind) -> String {
+    match kind {
+        LimitKind::MaxConnections => t!("limit.max_connections"),
+        LimitKind::MaxChannels => t!("limit.max_channels"),
+        LimitKind::MaxQueues => t!("limit.max_queues"),
+    }
+    .into()
 }
 
 pub fn definitions_error_text(err: DefinitionsError) -> String {
