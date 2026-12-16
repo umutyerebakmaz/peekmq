@@ -1,5 +1,7 @@
 use serde::Deserialize;
+use serde_json::{Map, Value};
 
+use crate::features::{QueueFeature, queue_features};
 use crate::{ConnectionProfile, CoreError};
 
 /// One row of the queue list.
@@ -19,6 +21,8 @@ pub struct QueueSummary {
     pub publish_rate: f64,
     /// Messages delivered or fetched from the queue per second.
     pub deliver_rate: f64,
+    /// `D`, `TTL`, `DLX`, … from the queue's flags and arguments.
+    pub features: Vec<QueueFeature>,
 }
 
 /// How healthy a queue's reported state is, for the status dot next to it.
@@ -146,6 +150,10 @@ struct ApiQueue {
     messages_ready: u64,
     messages_unacknowledged: u64,
     consumers: u64,
+    durable: bool,
+    auto_delete: bool,
+    exclusive: bool,
+    arguments: Map<String, Value>,
     message_stats: ApiMessageStats,
 }
 
@@ -164,7 +172,9 @@ struct ApiRate {
 
 impl From<ApiQueue> for QueueSummary {
     fn from(q: ApiQueue) -> Self {
+        let features = queue_features(q.durable, q.auto_delete, q.exclusive, &q.arguments);
         Self {
+            features,
             vhost: q.vhost,
             name: q.name,
             kind: q.kind,
@@ -183,7 +193,8 @@ impl From<ApiQueue> for QueueSummary {
 /// Only these columns are requested, which keeps the response small on
 /// brokers with thousands of queues.
 const QUEUE_COLUMNS: &str = "name,vhost,type,state,node,messages,messages_ready,\
-messages_unacknowledged,consumers,message_stats.publish_details.rate,\
+messages_unacknowledged,consumers,durable,auto_delete,exclusive,arguments,\
+message_stats.publish_details.rate,\
 message_stats.deliver_get_details.rate";
 
 pub(crate) async fn fetch(
@@ -237,6 +248,7 @@ mod tests {
             consumers: 1,
             publish_rate: 1.5,
             deliver_rate: 0.5,
+            features: Vec::new(),
         }
     }
 
@@ -247,6 +259,8 @@ mod tests {
                 "name": "orders", "vhost": "/", "type": "quorum", "state": "running",
                 "node": "rabbit@a", "messages": 10, "messages_ready": 7,
                 "messages_unacknowledged": 3, "consumers": 2,
+                "durable": true, "auto_delete": false, "exclusive": false,
+                "arguments": {"x-queue-type": "quorum", "x-dead-letter-exchange": "dlx"},
                 "message_stats": {
                     "publish_details": {"rate": 4.5},
                     "deliver_get_details": {"rate": 3.0}
@@ -263,6 +277,9 @@ mod tests {
         assert_eq!((orders.messages, orders.ready, orders.unacked), (10, 7, 3));
         assert_eq!((orders.publish_rate, orders.deliver_rate), (4.5, 3.0));
         assert_eq!(orders.kind, "quorum");
+        let labels: Vec<&str> = orders.features.iter().map(|f| f.label()).collect();
+        assert_eq!(labels, ["D", "DLX"]);
+        assert!(rows[0].features.is_empty());
     }
 
     #[test]
