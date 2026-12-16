@@ -90,6 +90,7 @@ pub fn error_text(err: &CoreError) -> String {
         CoreError::MoveInProgress(key) => t!("error.move_in_progress", name = key.name).into(),
         CoreError::Amqp(reason) => t!("error.amqp", reason = reason).into(),
         CoreError::NotAStream(kind) => t!("peek.error.not_stream", kind = kind).into(),
+        CoreError::NothingToTap => t!("error.nothing_to_tap").into(),
     }
 }
 
