@@ -3,6 +3,7 @@
 //! This crate knows nothing about the UI: it talks to RabbitMQ through the
 //! Management HTTP API and returns plain data types the app renders.
 
+mod actions;
 mod api;
 mod cluster;
 mod detail;
@@ -10,6 +11,7 @@ mod features;
 mod history;
 mod queues;
 
+pub use actions::{NewQueue, QueueType, create_queue, delete_queue, list_vhosts, purge_queue};
 pub use cluster::ClusterSummary;
 pub use detail::{BindingInfo, ConsumerInfo, QueueDetail, QueueKey, load_queue_detail};
 pub use features::{FeatureSource, QueueFeature, queue_features};

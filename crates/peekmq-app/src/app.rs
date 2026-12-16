@@ -1,6 +1,8 @@
 //! The main window: title bar with search, tabs, page content and status bar.
 
 mod detail_panel;
+mod new_queue;
+mod queue_actions;
 
 use std::time::Instant;
 
@@ -125,6 +127,7 @@ pub struct PeekMq {
     detail_tab: DetailTab,
     _poll: Option<Task<()>>,
     _detail_load: Option<Task<()>>,
+    _form_events: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -192,6 +195,7 @@ impl PeekMq {
             detail_tab: DetailTab::Overview,
             _poll: None,
             _detail_load: None,
+            _form_events: None,
             _subscriptions: vec![search_events, table_events],
         }
     }
@@ -492,6 +496,17 @@ impl PeekMq {
             .size_full()
             .gap_3()
             .child(metrics::cards(&self.histories, cx))
+            .child(
+                h_flex().justify_end().child(
+                    Button::new("new-queue")
+                        .label("New queue")
+                        .small()
+                        .primary()
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.open_new_queue(window, cx)),
+                        ),
+                ),
+            )
             .child(
                 h_flex()
                     .flex_1()

@@ -19,23 +19,81 @@ impl<'a> Api<'a> {
         })
     }
 
-    /// `GET {endpoint}/{path}`; `path` must already be percent-encoded.
-    pub(crate) async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, CoreError> {
-        let response = self
-            .http
-            .get(format!("{}/{path}", self.endpoint))
+    fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
+        self.http
+            .request(method, format!("{}/{path}", self.endpoint))
             .basic_auth(&self.profile.username, Some(&self.profile.password))
+    }
+
+    /// Sends a request and turns a non-2xx answer into the broker's own
+    /// reason (`PRECONDITION_FAILED - …`), which is what the user needs to see.
+    async fn send(&self, request: reqwest::RequestBuilder) -> Result<reqwest::Response, CoreError> {
+        let response = request
             .send()
             .await
             .map_err(|e| CoreError::Http(e.without_url().to_string()))?;
         let status = response.status();
-        if !status.is_success() {
-            return Err(CoreError::Http(format!("request failed: {status}")));
+        if status.is_success() {
+            return Ok(response);
         }
-        response
+        let body = response.text().await.unwrap_or_default();
+        Err(CoreError::Http(broker_reason(status, &body)))
+    }
+
+    /// `GET {endpoint}/{path}`; `path` must already be percent-encoded.
+    pub(crate) async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, CoreError> {
+        self.send(self.request(reqwest::Method::GET, path))
+            .await?
             .json()
             .await
             .map_err(|e| CoreError::Http(e.without_url().to_string()))
+    }
+
+    /// `true` when `GET path` answers 200, `false` on 404.
+    pub(crate) async fn exists(&self, path: &str) -> Result<bool, CoreError> {
+        let response = self
+            .request(reqwest::Method::GET, path)
+            .send()
+            .await
+            .map_err(|e| CoreError::Http(e.without_url().to_string()))?;
+        match response.status() {
+            s if s.is_success() => Ok(true),
+            reqwest::StatusCode::NOT_FOUND => Ok(false),
+            s => {
+                let body = response.text().await.unwrap_or_default();
+                Err(CoreError::Http(broker_reason(s, &body)))
+            }
+        }
+    }
+
+    pub(crate) async fn put_json(
+        &self,
+        path: &str,
+        body: &serde_json::Value,
+    ) -> Result<(), CoreError> {
+        self.send(self.request(reqwest::Method::PUT, path).json(body))
+            .await
+            .map(drop)
+    }
+
+    pub(crate) async fn delete(&self, path: &str) -> Result<(), CoreError> {
+        self.send(self.request(reqwest::Method::DELETE, path))
+            .await
+            .map(drop)
+    }
+}
+
+/// The Management API answers errors as `{"error": "...", "reason": "..."}`.
+fn broker_reason(status: reqwest::StatusCode, body: &str) -> String {
+    let parsed: Option<serde_json::Value> = serde_json::from_str(body).ok();
+    let reason = parsed
+        .as_ref()
+        .and_then(|v| v.get("reason").or_else(|| v.get("error")))
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty());
+    match reason {
+        Some(reason) => format!("{reason} ({status})"),
+        None => format!("request failed: {status}"),
     }
 }
 
