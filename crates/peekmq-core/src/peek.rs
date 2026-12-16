@@ -236,7 +236,7 @@ fn host_of(endpoint: &str) -> String {
 
 /// AMQP errors as text, with the password scrubbed in case a library ever
 /// echoes the connection URI.
-fn amqp_error(profile: &ConnectionProfile, error: &lapin::Error) -> CoreError {
+pub(crate) fn amqp_error(profile: &ConnectionProfile, error: &lapin::Error) -> CoreError {
     let mut text = error.to_string();
     if !profile.password.is_empty() {
         text = text.replace(&profile.password, "***");
@@ -244,7 +244,7 @@ fn amqp_error(profile: &ConnectionProfile, error: &lapin::Error) -> CoreError {
     CoreError::Amqp(text)
 }
 
-fn to_message(
+pub(crate) fn to_message(
     exchange: &str,
     routing_key: &str,
     props: &BasicProperties,

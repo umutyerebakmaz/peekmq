@@ -16,6 +16,7 @@ mod messages;
 mod moving;
 mod peek;
 mod queues;
+mod tap;
 
 pub use actions::{
     NewQueue, QueueInputError, QueueType, create_queue, delete_queue, list_vhosts, purge_queue,
@@ -42,6 +43,7 @@ pub use messages::{
 pub use moving::{MoveInputError, move_messages, shovel_available, shovel_name, validate_move};
 pub use peek::{AmqpOptions, MAX_PEEK, PeekedMessage, StreamStart, amqp_uri, peek_stream};
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
+pub use tap::{TAP_BACKLOG, Tap, TapBinding, start_tap, tap_bindings};
 
 use rabbitmq_http_client::api::Client;
 
@@ -115,6 +117,9 @@ pub enum CoreError {
     /// Only streams can be read without consuming; carries the actual type.
     #[error("only stream queues can be peeked; this queue is {0}")]
     NotAStream(String),
+    /// The queue is bound only to the default exchange; nothing can be copied.
+    #[error("the queue has no bindings a tap can copy")]
+    NothingToTap,
 }
 
 /// Normalizes what a user types into the Management API endpoint.

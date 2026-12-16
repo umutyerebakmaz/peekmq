@@ -97,6 +97,7 @@ pub fn error_text(err: &CoreError) -> String {
         CoreError::ExchangeMissing(key) => {
             t!("error.exchange_missing", name = key.name, vhost = key.vhost).into()
         }
+        CoreError::NothingToTap => t!("error.nothing_to_tap").into(),
     }
 }
 

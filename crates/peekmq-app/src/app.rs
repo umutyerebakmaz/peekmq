@@ -133,6 +133,13 @@ enum MessagesState {
     Idle,
     Loading,
     Ready(Vec<MessageView>),
+    /// A live tap is running: copies of new messages, newest first.
+    /// `received` counts every copy, including ones no longer kept.
+    Live {
+        messages: Vec<MessageView>,
+        received: usize,
+        bindings: usize,
+    },
     Failed(String),
 }
 
