@@ -4,16 +4,19 @@
 //! Management HTTP API and returns plain data types the app renders.
 
 mod api;
+pub mod body;
 mod cluster;
 mod detail;
 mod features;
 mod history;
+mod peek;
 mod queues;
 
 pub use cluster::ClusterSummary;
 pub use detail::{BindingInfo, ConsumerInfo, QueueDetail, QueueKey, load_queue_detail};
 pub use features::{FeatureSource, QueueFeature, queue_features};
 pub use history::MetricHistory;
+pub use peek::{AmqpOptions, MAX_PEEK, PeekedMessage, StreamStart, amqp_uri, peek_stream};
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
 
 use rabbitmq_http_client::api::Client;
@@ -60,6 +63,11 @@ pub enum CoreError {
     UnsupportedScheme,
     #[error("{0}")]
     Http(String),
+    #[error("{0}")]
+    Amqp(String),
+    /// Only streams can be read without consuming; carries the actual type.
+    #[error("only stream queues can be peeked; this queue is {0}")]
+    NotAStream(String),
 }
 
 /// Normalizes what a user types into the Management API endpoint.
