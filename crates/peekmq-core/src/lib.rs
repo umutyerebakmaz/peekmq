@@ -15,6 +15,7 @@ mod features;
 mod history;
 mod messages;
 mod moving;
+mod overview;
 mod peek;
 mod queues;
 mod tap;
@@ -47,6 +48,11 @@ pub use messages::{
     get_messages, publish_message,
 };
 pub use moving::{MoveInputError, move_messages, shovel_available, shovel_name, validate_move};
+pub use overview::{
+    BrokerOverview, Churn, ChurnStat, DefinitionKind, DefinitionsError, ImportCount, ImportPlan,
+    Listener, NodeInfo, WebContext, export_definitions, import_definitions, parse_definitions,
+    plan_import,
+};
 pub use peek::{AmqpOptions, MAX_PEEK, PeekedMessage, StreamStart, amqp_uri, peek_stream};
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
 pub use tap::{TAP_BACKLOG, Tap, TapBinding, start_tap, tap_bindings};
@@ -118,6 +124,8 @@ pub enum CoreError {
     ExchangeExists(ExchangeKey),
     #[error("no exchange named \"{}\" in {}", .0.name, .0.vhost)]
     ExchangeMissing(ExchangeKey),
+    #[error("cannot import: {0}")]
+    Definitions(#[from] DefinitionsError),
     #[error("invalid close reason: {0}")]
     CloseReason(#[from] CloseReasonError),
     #[error("no connection named \"{0}\"")]
@@ -170,6 +178,8 @@ pub struct Snapshot {
     pub connections: Option<Vec<ConnectionSummary>>,
     /// Only read when asked for, sorted by connection, then number.
     pub channels: Option<Vec<ChannelSummary>>,
+    /// Nodes, churn and ports; only read when asked for.
+    pub broker: Option<BrokerOverview>,
 }
 
 /// Lists a poll reads on top of the overview, queues and exchanges.
@@ -177,6 +187,7 @@ pub struct Snapshot {
 pub struct SnapshotExtras {
     pub connections: bool,
     pub channels: bool,
+    pub overview: bool,
 }
 
 /// Reads the cluster overview, every queue and every exchange (with live rates).
@@ -210,12 +221,17 @@ pub async fn load_snapshot_with(
         true => Some(connections::fetch_channels(profile).await?),
         false => None,
     };
+    let broker = match extras.overview {
+        true => Some(overview::fetch(profile).await?),
+        false => None,
+    };
     Ok(Snapshot {
         cluster: ClusterSummary::from(&overview),
         queues,
         exchanges,
         connections,
         channels,
+        broker,
     })
 }
 

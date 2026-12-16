@@ -4,9 +4,9 @@
 //! `rust_i18n` locale, so switching here switches those too where it has them.
 
 use peekmq_core::{
-    ArgumentUnit, BindingInputError, CloseReasonError, CoreError, ExchangeInputError,
-    FeatureDetail, MAX_GET, MAX_REASON, MessageInputError, MoveInputError, QueueInputError,
-    QueueType,
+    ArgumentUnit, BindingInputError, CloseReasonError, CoreError, DefinitionsError,
+    ExchangeInputError, FeatureDetail, MAX_GET, MAX_REASON, MessageInputError, MoveInputError,
+    QueueInputError, QueueType,
 };
 use rust_i18n::t;
 
@@ -93,6 +93,7 @@ pub fn error_text(err: &CoreError) -> String {
         CoreError::NotAStream(kind) => t!("peek.error.not_stream", kind = kind).into(),
         CoreError::Exchange(err) => exchange_error_text(*err),
         CoreError::CloseReason(err) => close_reason_text(*err),
+        CoreError::Definitions(err) => definitions_error_text(*err),
         CoreError::ConnectionMissing(_) => t!("connection.missing").into(),
         CoreError::ChannelMissing(_) => t!("channel.missing").into(),
         CoreError::ExchangeExists(key) => {
@@ -103,6 +104,14 @@ pub fn error_text(err: &CoreError) -> String {
         }
         CoreError::NothingToTap => t!("error.nothing_to_tap").into(),
     }
+}
+
+pub fn definitions_error_text(err: DefinitionsError) -> String {
+    match err {
+        DefinitionsError::NotJson => t!("definitions.error.not_json"),
+        DefinitionsError::NotDefinitions => t!("definitions.error.not_definitions"),
+    }
+    .into()
 }
 
 pub fn close_reason_text(err: CloseReasonError) -> String {

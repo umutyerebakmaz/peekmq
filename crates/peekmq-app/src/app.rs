@@ -11,6 +11,7 @@ mod messages;
 mod move_form;
 mod new_exchange;
 mod new_queue;
+mod overview;
 mod publish_form;
 mod queue_actions;
 
@@ -74,6 +75,7 @@ fn apply_appearance(appearance: Appearance, window: Option<&mut Window>, cx: &mu
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
+    Overview,
     Queues,
     Exchanges,
     Connections,
@@ -83,7 +85,8 @@ enum Page {
 }
 
 impl Page {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
+        Self::Overview,
         Self::Queues,
         Self::Exchanges,
         Self::Connections,
@@ -94,6 +97,7 @@ impl Page {
 
     fn label(self) -> String {
         match self {
+            Self::Overview => t!("page.overview"),
             Self::Queues => t!("page.queues"),
             Self::Exchanges => t!("page.exchanges"),
             Self::Connections => t!("page.connections"),
@@ -512,11 +516,13 @@ impl PeekMq {
         SnapshotExtras {
             connections: self.page == Page::Connections,
             channels: self.page == Page::Channels,
+            overview: self.page == Page::Overview,
         }
     }
 
     fn set_page(&mut self, page: Page, cx: &mut Context<Self>) {
-        let refresh = page != self.page && matches!(page, Page::Connections | Page::Channels);
+        let refresh = page != self.page
+            && matches!(page, Page::Overview | Page::Connections | Page::Channels);
         self.page = page;
         if refresh {
             // Read that page's list now instead of at the next tick.
@@ -1053,6 +1059,7 @@ fn section(
 impl Render for PeekMq {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let content = match self.page {
+            Page::Overview => self.render_overview(cx),
             Page::Queues => self.render_queues(cx),
             Page::Settings => self.render_settings(cx).into_any_element(),
             Page::About => self.render_about(cx).into_any_element(),
