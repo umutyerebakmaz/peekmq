@@ -66,9 +66,13 @@ The toolchain is pinned in `rust-toolchain.toml` (1.100): gpui 0.3 uses
 - Branch names, commit subjects, PR and issue titles: English, lowercase,
   ASCII only, Conventional Commits prefix (`feat/…`, `fix(core): …`).
 - Work happens on a branch; `main` changes through PRs. **Claude merges its own
-  PRs** with `gh pr merge --squash --delete-branch` once CI is green and the
-  local checks passed (user decision, 16 Dec 2026). Never merge on red or
-  pending checks; never chain the merge after a check with `;`.
+  PRs** (user decision, 16 Dec 2026): after the local checks pass and the PR is
+  open, mark it with `gh pr merge <n> --auto --squash --delete-branch`; GitHub
+  merges it once the required checks are green. Never merge on red or pending
+  checks; never chain a merge after a check with `;`.
+- `main` is protected by the "main" ruleset: PR only, squash only, linear
+  history, no force push or deletion, and the four CI jobs must pass. Nobody
+  bypasses it.
 - CI (`.github/workflows/ci.yml`) runs fmt, clippy with `--deny warnings`, and
   tests on Windows, macOS and Linux. Run the same locally before pushing.
 
