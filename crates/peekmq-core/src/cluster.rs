@@ -6,6 +6,7 @@ pub struct ClusterSummary {
     pub cluster_name: String,
     pub node: String,
     pub rabbitmq_version: String,
+    pub erlang_version: String,
     /// Messages published per second, across the cluster.
     pub publish_rate: f64,
     /// Messages delivered (or fetched) per second, across the cluster.
@@ -26,6 +27,7 @@ impl From<&Overview> for ClusterSummary {
             cluster_name: o.cluster_name.clone(),
             node: o.node.clone(),
             rabbitmq_version: o.rabbitmq_version.clone(),
+            erlang_version: o.erlang_version.clone(),
             publish_rate: stats.publishing_details.as_ref().map_or(0.0, |r| r.rate),
             deliver_rate: stats.delivery_details.as_ref().map_or(0.0, |r| r.rate),
             messages: o.queue_totals.messages,
