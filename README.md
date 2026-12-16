@@ -17,6 +17,10 @@ are closed source and paid. PeekMQ aims to be the free, open alternative.
 ## Roadmap
 
 - [x] Connect to a node via the Management API, list queues (sortable)
+- [x] Live refresh with publish / deliver rates, per queue and cluster-wide
+- [x] Metric cards with a one-minute history
+- [x] Queues grouped by vhost, search (Ctrl+F), heat-tinted backlog columns
+- [x] Light and dark themes, adjustable refresh interval
 - [ ] Saved connections, passwords in the OS keychain
 - [ ] Exchanges, bindings and a routing graph
 - [ ] Peek at messages without consuming them

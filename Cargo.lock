@@ -4979,6 +4979,8 @@ name = "peekmq-core"
 version = "0.1.0"
 dependencies = [
  "rabbitmq_http_client",
+ "reqwest 0.13.5",
+ "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
