@@ -6,12 +6,14 @@
 mod actions;
 mod api;
 mod bindings;
+pub mod body;
 mod cluster;
 mod detail;
 mod features;
 mod history;
 mod messages;
 mod moving;
+mod peek;
 mod queues;
 
 pub use actions::{
@@ -29,6 +31,7 @@ pub use messages::{
     get_messages, publish_message,
 };
 pub use moving::{MoveInputError, move_messages, shovel_available, shovel_name, validate_move};
+pub use peek::{AmqpOptions, MAX_PEEK, PeekedMessage, StreamStart, amqp_uri, peek_stream};
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
 
 use rabbitmq_http_client::api::Client;
@@ -92,6 +95,11 @@ pub enum CoreError {
     ShovelUnavailable,
     #[error("messages are already being moved out of \"{}\"", .0.name)]
     MoveInProgress(QueueKey),
+    #[error("{0}")]
+    Amqp(String),
+    /// Only streams can be read without consuming; carries the actual type.
+    #[error("only stream queues can be peeked; this queue is {0}")]
+    NotAStream(String),
 }
 
 /// Normalizes what a user types into the Management API endpoint.

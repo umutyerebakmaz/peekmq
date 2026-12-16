@@ -1134,11 +1134,6 @@ get.redelivered:
   de: erneut zugestellt
   ru: повторно доставлено
   zh-CN: 重新投递
-get.binary:
-  en: binary, Base64
-  de: binär, Base64
-  ru: двоичные, Base64
-  zh-CN: 二进制，Base64
 get.empty_body:
   en: (empty body)
   de: (leerer Inhalt)
@@ -1307,3 +1302,88 @@ move.error.same_queue:
   de: Das Ziel ist dieselbe Queue.
   ru: Очередь назначения совпадает с исходной.
   zh-CN: 目标队列与源队列相同。
+peek.open:
+  en: Peek
+  de: Ansehen
+  ru: Просмотреть
+  zh-CN: 查看
+peek.from_first:
+  en: From first
+  de: Ab Anfang
+  ru: С начала
+  zh-CN: 从头开始
+peek.from_last:
+  en: Latest
+  de: Neueste
+  ru: Последние
+  zh-CN: 最新
+peek.from_offset:
+  en: From offset
+  de: Ab Offset
+  ru: С оффсета
+  zh-CN: 从偏移量
+peek.offset:
+  en: Offset
+  de: Offset
+  ru: Оффсет
+  zh-CN: 偏移量
+peek.info_title:
+  en: Reading a stream changes nothing
+  de: Das Lesen eines Streams verändert nichts
+  ru: Чтение стрима ничего не меняет
+  zh-CN: 读取流不会改变任何内容
+peek.info:
+  en: Streams keep their messages after they are read. PeekMQ reads from the offset you choose over AMQP; nothing is removed, reordered or marked redelivered.
+  de: Streams behalten ihre Nachrichten nach dem Lesen. PeekMQ liest per AMQP ab dem gewählten Offset; nichts wird entfernt, umsortiert oder als erneut zugestellt markiert.
+  ru: Стримы хранят сообщения и после чтения. PeekMQ читает через AMQP с выбранного оффсета; ничего не удаляется, не переупорядочивается и не помечается как повторно доставленное.
+  zh-CN: 流在被读取后仍保留消息。PeekMQ 通过 AMQP 从你选择的偏移量开始读取，不会删除、重排消息，也不会将其标记为重新投递。
+peek.empty:
+  en: No messages at this position.
+  de: Keine Nachrichten an dieser Position.
+  ru: На этой позиции нет сообщений.
+  zh-CN: 该位置没有消息。
+peek.error.offset:
+  en: The offset must be a whole number, 0 or greater.
+  de: Der Offset muss eine ganze Zahl ab 0 sein.
+  ru: Оффсет должен быть целым числом не меньше 0.
+  zh-CN: 偏移量必须是大于或等于 0 的整数。
+peek.error.not_stream:
+  en: "Only stream queues can be read without consuming. This queue's type: %{kind}."
+  de: "Nur Stream-Queues lassen sich lesen, ohne zu konsumieren. Typ dieser Queue: %{kind}."
+  ru: "Без потребления можно читать только стрим-очереди. Тип этой очереди: %{kind}."
+  zh-CN: "只有流队列可以在不消费的情况下读取。此队列类型：%{kind}。"
+error.amqp:
+  en: "AMQP connection failed: %{reason}"
+  de: "AMQP-Verbindung fehlgeschlagen: %{reason}"
+  ru: "Ошибка AMQP-подключения: %{reason}"
+  zh-CN: "AMQP 连接失败：%{reason}"
+view.offset:
+  en: "Offset %{offset}"
+  de: "Offset %{offset}"
+  ru: "Оффсет %{offset}"
+  zh-CN: "偏移量 %{offset}"
+view.kind.empty:
+  en: empty
+  de: leer
+  ru: пусто
+  zh-CN: 空
+view.kind.json:
+  en: JSON
+  de: JSON
+  ru: JSON
+  zh-CN: JSON
+view.kind.text:
+  en: text
+  de: Text
+  ru: текст
+  zh-CN: 文本
+view.kind.binary:
+  en: binary
+  de: binär
+  ru: двоичные
+  zh-CN: 二进制
+view.display_truncated:
+  en: The message is large; only its beginning is shown.
+  de: Die Nachricht ist groß; nur ihr Anfang wird angezeigt.
+  ru: Сообщение большое; показано только его начало.
+  zh-CN: 消息较大，仅显示开头部分。
