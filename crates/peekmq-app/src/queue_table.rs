@@ -12,7 +12,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use peekmq_core::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
+use peekmq_core::{QueueHealth, QueueKey, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
 
 use crate::format;
 
@@ -183,6 +183,25 @@ impl QueueTable {
 
     pub fn visible_queue_count(&self) -> usize {
         self.totals.queues
+    }
+
+    /// The queue shown at `row`, or `None` for a vhost group row.
+    pub fn queue_key_at(&self, row: usize) -> Option<QueueKey> {
+        match self.rows.get(row)? {
+            Row::Queue(q) => Some(QueueKey {
+                vhost: q.vhost.clone(),
+                name: q.name.clone(),
+            }),
+            Row::Group { .. } => None,
+        }
+    }
+
+    /// Where `key` is shown now; rows move when data, search or sort change.
+    pub fn row_of(&self, key: &QueueKey) -> Option<usize> {
+        self.rows.iter().position(|row| match row {
+            Row::Queue(q) => q.vhost == key.vhost && q.name == key.name,
+            Row::Group { .. } => false,
+        })
     }
 
     fn toggle(&mut self, vhost: &str) {

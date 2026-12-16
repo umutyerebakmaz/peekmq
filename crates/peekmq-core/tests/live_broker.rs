@@ -39,3 +39,25 @@ async fn wrong_password_is_reported_not_panicked() {
     assert!(!err.to_string().is_empty());
     assert!(!err.to_string().contains("definitely-wrong"));
 }
+
+#[tokio::test]
+#[ignore = "needs a local RabbitMQ with the management plugin"]
+async fn loads_every_queue_detail_from_local_broker() {
+    let profile = ConnectionProfile::local_default();
+    let snapshot = load_snapshot(&profile).await.expect("snapshot");
+    for q in &snapshot.queues {
+        let key = peekmq_core::QueueKey {
+            vhost: q.vhost.clone(),
+            name: q.name.clone(),
+        };
+        let detail = peekmq_core::load_queue_detail(&profile, &key)
+            .await
+            .unwrap_or_else(|e| panic!("{}: {e}", q.name));
+        assert_eq!(detail.key, key);
+        assert!(
+            detail.bindings.iter().any(|b| b.is_default_exchange()),
+            "{} has the default exchange binding",
+            q.name
+        );
+    }
+}
