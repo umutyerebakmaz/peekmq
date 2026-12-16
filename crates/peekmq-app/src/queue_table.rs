@@ -7,7 +7,6 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants as _},
     h_flex,
     table::{Column, ColumnSort, TableDelegate, TableState},
-    v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -243,26 +242,6 @@ impl TableDelegate for QueueTable {
         self.sort = Some((COLUMNS[col], sort));
         self.rebuild();
         cx.notify();
-    }
-
-    fn render_th(
-        &mut self,
-        col: usize,
-        _: &mut Window,
-        cx: &mut Context<TableState<Self>>,
-    ) -> impl IntoElement {
-        let c = COLUMNS[col];
-        let total = c.total(&self.totals);
-        v_flex()
-            .w_full()
-            .when(c.is_numeric(), |this| this.items_end())
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(total.unwrap_or_default()),
-            )
-            .child(c.column().name)
     }
 
     fn render_tr(
