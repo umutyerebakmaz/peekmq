@@ -1,5 +1,7 @@
 //! The main window: title bar with search, tabs, page content and status bar.
 
+mod detail_panel;
+
 use std::time::Instant;
 
 use gpui_kit::component::{
@@ -10,12 +12,12 @@ use gpui_kit::component::{
     kbd::Kbd,
     status_bar::StatusBar,
     tab::{Tab, TabBar},
-    table::{DataTable, TableState},
+    table::{DataTable, TableEvent, TableState},
     theme::{Theme, ThemeMode},
     v_flex,
 };
 use gpui_kit::*;
-use peekmq_core::{ConnectionProfile, CoreError, Snapshot};
+use peekmq_core::{ConnectionProfile, CoreError, QueueDetail, QueueKey, Snapshot};
 
 use crate::metrics::{self, Histories};
 use crate::queue_table::QueueTable;
@@ -24,12 +26,13 @@ use crate::{format, runtime};
 
 const REPOSITORY_URL: &str = "https://github.com/umutyerebakmaz/peekmq";
 
-actions!(peekmq, [FocusSearch]);
+actions!(peekmq, [FocusSearch, CloseDetail]);
 
 pub fn init(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("ctrl-f", FocusSearch, Some("PeekMq")),
         KeyBinding::new("cmd-f", FocusSearch, Some("PeekMq")),
+        KeyBinding::new("escape", CloseDetail, Some("PeekMq")),
     ]);
     apply_appearance(Settings::default().appearance, None, cx);
 }
@@ -86,6 +89,22 @@ enum Link {
     Failed(String),
 }
 
+/// What the detail panel shows for the selected queue.
+enum DetailState {
+    Loading,
+    Ready(Box<QueueDetail>),
+    Failed(String),
+    /// The queue was deleted while selected.
+    Missing,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DetailTab {
+    Overview,
+    Consumers,
+    Bindings,
+}
+
 pub struct PeekMq {
     url: Entity<InputState>,
     username: Entity<InputState>,
@@ -100,7 +119,11 @@ pub struct PeekMq {
     histories: Histories,
     connected_at: Instant,
     last_poll: Option<Instant>,
+    selected: Option<QueueKey>,
+    detail: DetailState,
+    detail_tab: DetailTab,
     _poll: Option<Task<()>>,
+    _detail_load: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -140,6 +163,15 @@ impl PeekMq {
             }
         });
 
+        let table_events = cx.subscribe(&table, |this, table, event, cx| {
+            if let TableEvent::SelectRow(row) = event {
+                // Group rows are not queues: clicking one only toggles it.
+                if let Some(key) = table.read(cx).delegate().queue_key_at(*row) {
+                    this.select_queue(key, cx);
+                }
+            }
+        });
+
         Self {
             url,
             username,
@@ -154,9 +186,58 @@ impl PeekMq {
             histories: Histories::default(),
             connected_at: Instant::now(),
             last_poll: None,
+            selected: None,
+            detail: DetailState::Loading,
+            detail_tab: DetailTab::Overview,
             _poll: None,
-            _subscriptions: vec![search_events],
+            _detail_load: None,
+            _subscriptions: vec![search_events, table_events],
         }
+    }
+
+    fn select_queue(&mut self, key: QueueKey, cx: &mut Context<Self>) {
+        if self.selected.as_ref() == Some(&key) {
+            return;
+        }
+        self.selected = Some(key);
+        self.detail = DetailState::Loading;
+        self.load_detail(cx);
+        cx.notify();
+    }
+
+    fn close_detail(&mut self, cx: &mut Context<Self>) {
+        self.selected = None;
+        self._detail_load = None;
+        self.table.update(cx, |table, cx| table.clear_selection(cx));
+        cx.notify();
+    }
+
+    /// (Re)reads the selected queue. Called on selection and after every poll.
+    fn load_detail(&mut self, cx: &mut Context<Self>) {
+        let (Some(profile), Some(key)) = (self.profile.clone(), self.selected.clone()) else {
+            return;
+        };
+        self._detail_load = Some(cx.spawn(async move |this, cx| {
+            let request = key.clone();
+            let handle = runtime()
+                .spawn(async move { peekmq_core::load_queue_detail(&profile, &request).await });
+            let result = handle.await;
+            let _ = this.update(cx, |this, cx| {
+                if this.selected.as_ref() != Some(&key) {
+                    return; // the selection moved on while loading
+                }
+                this.detail = match result {
+                    Ok(Ok(detail)) => DetailState::Ready(Box::new(detail)),
+                    // Keep showing the last good data on a transient error.
+                    Ok(Err(err)) => match this.detail {
+                        DetailState::Ready(_) => return,
+                        _ => DetailState::Failed(err.to_string()),
+                    },
+                    Err(join) => DetailState::Failed(format!("background task failed: {join}")),
+                };
+                cx.notify();
+            });
+        }));
     }
 
     fn form_profile(&self, cx: &App) -> ConnectionProfile {
@@ -182,6 +263,8 @@ impl PeekMq {
         self.snapshot = None;
         self.histories.clear();
         self.last_poll = None;
+        self.selected = None;
+        self._detail_load = None;
         self.link = Link::Disconnected;
         self.table.update(cx, |table, cx| {
             table.delegate_mut().clear();
@@ -227,11 +310,30 @@ impl PeekMq {
                 let at = self.connected_at.elapsed().as_secs_f64();
                 self.histories.record(at, &snapshot.cluster);
                 let queues = snapshot.queues.clone();
-                self.table.update(cx, |table, cx| {
+                let selected = self.selected.clone();
+                let still_listed = self.table.update(cx, |table, cx| {
                     table.delegate_mut().set_queues(queues);
                     table.refresh(cx);
+                    // Rows move when data changes: keep the highlight on the same queue.
+                    let row = selected.as_ref().and_then(|k| table.delegate().row_of(k));
+                    if let Some(row) = row {
+                        table.set_selected_row(row, cx);
+                    }
                     cx.notify();
+                    row.is_some()
                 });
+                if let Some(key) = &self.selected {
+                    let exists = still_listed
+                        || snapshot
+                            .queues
+                            .iter()
+                            .any(|q| q.vhost == key.vhost && q.name == key.name);
+                    if exists {
+                        self.load_detail(cx);
+                    } else {
+                        self.detail = DetailState::Missing;
+                    }
+                }
                 self.snapshot = Some(snapshot);
                 self.link = Link::Live;
             }
@@ -384,15 +486,24 @@ impl PeekMq {
         if self.snapshot.is_none() {
             return self.render_connect_form(cx).into_any_element();
         }
+        let panel = self.render_detail_panel(cx);
         v_flex()
             .size_full()
             .gap_3()
             .child(metrics::cards(&self.histories, cx))
             .child(
-                div()
+                h_flex()
                     .flex_1()
                     .min_h_0()
-                    .child(DataTable::new(&self.table).stripe(false)),
+                    .gap_3()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .child(DataTable::new(&self.table).stripe(false)),
+                    )
+                    .children(panel),
             )
             .into_any_element()
     }
@@ -579,6 +690,13 @@ impl Render for PeekMq {
         v_flex()
             .id("peekmq")
             .key_context("PeekMq")
+            .on_action(cx.listener(|this, _: &CloseDetail, _, cx| {
+                if this.selected.is_some() {
+                    this.close_detail(cx);
+                } else {
+                    cx.propagate();
+                }
+            }))
             .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
                 this.page = Page::Queues;
                 this.search.update(cx, |input, cx| {

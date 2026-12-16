@@ -3,12 +3,15 @@
 //! This crate knows nothing about the UI: it talks to RabbitMQ through the
 //! Management HTTP API and returns plain data types the app renders.
 
+mod api;
 mod cluster;
+mod detail;
 mod features;
 mod history;
 mod queues;
 
 pub use cluster::ClusterSummary;
+pub use detail::{BindingInfo, ConsumerInfo, QueueDetail, QueueKey, load_queue_detail};
 pub use features::{FeatureSource, QueueFeature, queue_features};
 pub use history::MetricHistory;
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
@@ -104,7 +107,7 @@ pub async fn load_snapshot(profile: &ConnectionProfile) -> Result<Snapshot, Core
         .await
         .map_err(|e| CoreError::Http(e.to_string()))?;
 
-    let queues = queues::fetch(&endpoint, profile).await?;
+    let queues = queues::fetch(profile).await?;
     Ok(Snapshot {
         cluster: ClusterSummary::from(&overview),
         queues,

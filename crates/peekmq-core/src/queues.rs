@@ -1,6 +1,7 @@
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
+use crate::api::Api;
 use crate::features::{FeatureSource, QueueFeature, queue_features};
 use crate::{ConnectionProfile, CoreError};
 
@@ -208,27 +209,11 @@ policy,operator_policy,\
 message_stats.publish_details.rate,\
 message_stats.deliver_get_details.rate";
 
-pub(crate) async fn fetch(
-    endpoint: &str,
-    profile: &ConnectionProfile,
-) -> Result<Vec<QueueSummary>, CoreError> {
-    let response = reqwest::Client::new()
-        // The column list is plain ASCII (letters, `_`, `.`, `,`): safe unescaped.
-        .get(format!("{endpoint}/queues?columns={QUEUE_COLUMNS}"))
-        .basic_auth(&profile.username, Some(&profile.password))
-        .send()
-        .await
-        .map_err(|e| CoreError::Http(e.without_url().to_string()))?;
-    let status = response.status();
-    if !status.is_success() {
-        return Err(CoreError::Http(format!(
-            "queue list request failed: {status}"
-        )));
-    }
-    let rows: Vec<ApiQueue> = response
-        .json()
-        .await
-        .map_err(|e| CoreError::Http(e.without_url().to_string()))?;
+pub(crate) async fn fetch(profile: &ConnectionProfile) -> Result<Vec<QueueSummary>, CoreError> {
+    // The column list is plain ASCII (letters, `_`, `.`, `,`): safe unescaped.
+    let rows: Vec<ApiQueue> = Api::new(profile)?
+        .get(&format!("queues?columns={QUEUE_COLUMNS}"))
+        .await?;
     Ok(parse(rows))
 }
 

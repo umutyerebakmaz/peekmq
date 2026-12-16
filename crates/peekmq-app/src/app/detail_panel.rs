@@ -1,0 +1,411 @@
+//! The right-hand panel for the selected queue: overview, consumers, bindings.
+
+use gpui_kit::component::{
+    ActiveTheme as _, Sizable as _,
+    button::{Button, ButtonVariants as _},
+    h_flex,
+    tab::{Tab, TabBar},
+    tag::Tag,
+    v_flex,
+};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use peekmq_core::{QueueDetail, QueueHealth};
+
+use super::{DetailState, DetailTab, PeekMq};
+use crate::format;
+
+const PANEL_WIDTH: f32 = 440.;
+
+impl PeekMq {
+    pub(super) fn render_detail_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let key = self.selected.as_ref()?;
+        let border = cx.theme().border;
+        let muted = cx.theme().muted_foreground;
+        let background = cx.theme().background;
+
+        let header = h_flex()
+            .px_4()
+            .py_3()
+            .gap_2()
+            .justify_between()
+            .border_b_1()
+            .border_color(border)
+            .child(
+                v_flex()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .child(key.name.clone()),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(format!("vhost {}", key.vhost)),
+                    ),
+            )
+            .child(
+                Button::new("close-detail")
+                    .ghost()
+                    .xsmall()
+                    .label("✕")
+                    .tooltip("Close (Esc)")
+                    .on_click(cx.listener(|this, _, _, cx| this.close_detail(cx))),
+            );
+
+        let body: AnyElement = match &self.detail {
+            DetailState::Loading => message("Loading…", cx),
+            DetailState::Failed(err) => message(&format!("Could not load the queue: {err}"), cx),
+            DetailState::Missing => message("This queue no longer exists.", cx),
+            DetailState::Ready(detail) => self.render_detail_body(detail, cx),
+        };
+
+        Some(
+            v_flex()
+                .w(px(PANEL_WIDTH))
+                .h_full()
+                .flex_none()
+                .rounded_lg()
+                .border_1()
+                .border_color(border)
+                .bg(background)
+                .overflow_hidden()
+                .child(header)
+                .child(body)
+                .into_any_element(),
+        )
+    }
+
+    fn render_detail_body(&self, d: &QueueDetail, cx: &mut Context<Self>) -> AnyElement {
+        let tabs = [
+            (DetailTab::Overview, "Overview".to_string()),
+            (
+                DetailTab::Consumers,
+                format!("Consumers {}", d.consumers.len()),
+            ),
+            (
+                DetailTab::Bindings,
+                format!("Bindings {}", d.bindings.len()),
+            ),
+        ];
+        let selected = tabs
+            .iter()
+            .position(|(t, _)| *t == self.detail_tab)
+            .unwrap_or(0);
+        let view = cx.entity().downgrade();
+        let bar = TabBar::new("detail-tabs")
+            .underline()
+            .small()
+            .px_2()
+            .selected_index(selected)
+            .on_click(move |ix: &usize, _, cx| {
+                let tab = [
+                    DetailTab::Overview,
+                    DetailTab::Consumers,
+                    DetailTab::Bindings,
+                ][*ix];
+                let _ = view.update(cx, |this, cx| {
+                    this.detail_tab = tab;
+                    cx.notify();
+                });
+            })
+            .children(tabs.into_iter().map(|(_, label)| Tab::new().label(label)));
+
+        let content = match self.detail_tab {
+            DetailTab::Overview => overview(d, cx),
+            DetailTab::Consumers => consumers(d, cx),
+            DetailTab::Bindings => bindings(d, cx),
+        };
+
+        v_flex()
+            .flex_1()
+            .min_h_0()
+            .child(bar)
+            .child(
+                div()
+                    .id("detail-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .p_4()
+                    .child(content),
+            )
+            .into_any_element()
+    }
+}
+
+fn message(text: &str, cx: &App) -> AnyElement {
+    div()
+        .p_4()
+        .text_sm()
+        .text_color(cx.theme().muted_foreground)
+        .child(text.to_string())
+        .into_any_element()
+}
+
+fn section_title(title: &str, cx: &App) -> impl IntoElement {
+    div()
+        .pt_2()
+        .text_xs()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(cx.theme().muted_foreground)
+        .child(title.to_uppercase())
+}
+
+/// A bordered list of label / value rows.
+fn rows(items: Vec<(String, AnyElement)>, cx: &App) -> impl IntoElement {
+    let theme = cx.theme();
+    v_flex()
+        .rounded_md()
+        .border_1()
+        .border_color(theme.border)
+        .children(items.into_iter().enumerate().map(|(ix, (label, value))| {
+            h_flex()
+                .px_3()
+                .py_1p5()
+                .gap_3()
+                .justify_between()
+                .text_sm()
+                .when(ix > 0, |row| row.border_t_1().border_color(theme.border))
+                .child(
+                    div()
+                        .flex_none()
+                        .text_color(theme.muted_foreground)
+                        .child(label),
+                )
+                .child(div().min_w_0().text_right().child(value))
+        }))
+}
+
+fn text(value: impl Into<SharedString>) -> AnyElement {
+    div().child(value.into()).into_any_element()
+}
+
+fn stat(label: &str, value: String, cx: &App) -> impl IntoElement {
+    let theme = cx.theme();
+    v_flex()
+        .flex_1()
+        .min_w(px(110.))
+        .p_2()
+        .rounded_md()
+        .bg(theme.secondary.opacity(0.5))
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(label.to_string()),
+        )
+        .child(
+            div()
+                .text_lg()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(value),
+        )
+}
+
+fn overview(d: &QueueDetail, cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    let dot = match QueueHealth::from_state(&d.state) {
+        QueueHealth::Ok => theme.success,
+        QueueHealth::Idle => theme.muted_foreground,
+        QueueHealth::Degraded => theme.warning,
+        QueueHealth::Down => theme.danger,
+    };
+
+    let mut details: Vec<(String, AnyElement)> = vec![
+        (
+            "State".into(),
+            h_flex()
+                .gap_2()
+                .items_center()
+                .justify_end()
+                .child(div().size(px(7.)).rounded_full().bg(dot))
+                .child(d.state.clone())
+                .into_any_element(),
+        ),
+        ("Type".into(), text(d.kind.clone())),
+        ("Node".into(), text(d.node.clone())),
+    ];
+    if let Some(leader) = &d.leader {
+        details.push(("Leader".into(), text(leader.clone())));
+    }
+    if !d.members.is_empty() {
+        details.push(("Members".into(), text(d.members.join(", "))));
+    }
+    details.push(("Message bytes".into(), text(format::bytes(d.message_bytes))));
+    details.push(("Memory".into(), text(format::bytes(d.memory))));
+    if let Some(idle) = &d.idle_since {
+        details.push(("Idle since".into(), text(idle.clone())));
+    }
+    details.push((
+        "Policy".into(),
+        text(d.policy.clone().unwrap_or_else(|| "none".into())),
+    ));
+    if !d.features.is_empty() {
+        details.push((
+            "Features".into(),
+            h_flex()
+                .gap_1()
+                .flex_wrap()
+                .justify_end()
+                .children(
+                    d.features
+                        .iter()
+                        .map(|f| Tag::secondary().xsmall().child(f.label.clone())),
+                )
+                .into_any_element(),
+        ));
+    }
+
+    let as_rows = |pairs: &[(String, String)]| -> Vec<(String, AnyElement)> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.clone(), text(v.clone())))
+            .collect()
+    };
+
+    v_flex()
+        .gap_3()
+        .child(
+            h_flex()
+                .gap_2()
+                .flex_wrap()
+                .child(stat("Messages", format::count(d.messages), cx))
+                .child(stat("Ready", format::count(d.ready), cx))
+                .child(stat("Unacked", format::count(d.unacked), cx)),
+        )
+        .child(
+            h_flex()
+                .gap_2()
+                .flex_wrap()
+                .child(stat("Publish/s", format::rate(d.publish_rate), cx))
+                .child(stat("Deliver/s", format::rate(d.deliver_rate), cx))
+                .child(stat("Ack/s", format::rate(d.ack_rate), cx)),
+        )
+        .child(section_title("Details", cx))
+        .child(rows(details, cx))
+        .when(!d.arguments.is_empty(), |this| {
+            this.child(section_title("Arguments", cx))
+                .child(rows(as_rows(&d.arguments), cx))
+        })
+        .when(!d.effective_policy.is_empty(), |this| {
+            this.child(section_title("Effective policy", cx))
+                .child(rows(as_rows(&d.effective_policy), cx))
+        })
+        .into_any_element()
+}
+
+fn consumers(d: &QueueDetail, cx: &App) -> AnyElement {
+    if d.consumers.is_empty() {
+        return message(
+            "No consumers. Messages wait in the queue until one subscribes.",
+            cx,
+        );
+    }
+    let theme = cx.theme();
+    v_flex()
+        .gap_2()
+        .children(d.consumers.iter().map(|c| {
+            let mut flags = vec![if c.ack_required {
+                "manual ack"
+            } else {
+                "auto ack"
+            }];
+            if !c.active {
+                flags.push("waiting");
+            }
+            if c.exclusive {
+                flags.push("exclusive");
+            }
+            v_flex()
+                .p_3()
+                .gap_1()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.border)
+                .child(
+                    h_flex()
+                        .justify_between()
+                        .gap_2()
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::MEDIUM)
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .child(c.tag.clone()),
+                        )
+                        .child(
+                            div()
+                                .flex_none()
+                                .text_xs()
+                                .text_color(theme.muted_foreground)
+                                .child(format!("prefetch {}", c.prefetch)),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(c.channel.clone()),
+                )
+                .child(
+                    h_flex().gap_1().children(
+                        flags
+                            .into_iter()
+                            .map(|f| Tag::secondary().xsmall().child(f)),
+                    ),
+                )
+        }))
+        .into_any_element()
+}
+
+fn bindings(d: &QueueDetail, cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    v_flex()
+        .gap_2()
+        .children(d.bindings.iter().map(|b| {
+            let source = if b.is_default_exchange() {
+                "(default exchange)".to_string()
+            } else {
+                b.source.clone()
+            };
+            v_flex()
+                .p_3()
+                .gap_1()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.border)
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .text_sm()
+                        .child(div().text_color(theme.muted_foreground).child("from"))
+                        .child(div().font_weight(FontWeight::MEDIUM).child(source)),
+                )
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .text_sm()
+                        .child(div().text_color(theme.muted_foreground).child("key"))
+                        .child(if b.routing_key.is_empty() {
+                            "(empty)".to_string()
+                        } else {
+                            b.routing_key.clone()
+                        }),
+                )
+                .when(!b.arguments.is_empty(), |this| {
+                    this.child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(b.arguments.clone()),
+                    )
+                })
+        }))
+        .into_any_element()
+}

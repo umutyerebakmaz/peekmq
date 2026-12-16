@@ -25,9 +25,33 @@ pub fn rate(value: f64) -> String {
     }
 }
 
+/// Sizes in binary units: `512 B`, `23.7 KiB`, `5.3 MiB`.
+pub fn bytes(value: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
+    let mut size = value as f64;
+    let mut unit = 0;
+    while size >= 1024.0 && unit < UNITS.len() - 1 {
+        size /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{value} B")
+    } else {
+        format!("{size:.1} {}", UNITS[unit])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bytes_use_binary_units() {
+        assert_eq!(bytes(0), "0 B");
+        assert_eq!(bytes(512), "512 B");
+        assert_eq!(bytes(24_240), "23.7 KiB");
+        assert_eq!(bytes(5_605_582), "5.3 MiB");
+    }
 
     #[test]
     fn counts_get_thousands_separators() {
