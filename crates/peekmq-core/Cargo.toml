@@ -1,0 +1,15 @@
+[package]
+name = "peekmq-core"
+description = "Broker access layer for PeekMQ (no UI dependencies)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rabbitmq_http_client.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tokio.workspace = true

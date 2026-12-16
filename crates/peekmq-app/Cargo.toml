@@ -1,0 +1,16 @@
+[package]
+name = "peekmq"
+description = "PeekMQ: an open-source desktop client for RabbitMQ"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "peekmq"
+path = "src/main.rs"
+
+[dependencies]
+peekmq-core.workspace = true
+gpui-kit.workspace = true
+tokio.workspace = true
