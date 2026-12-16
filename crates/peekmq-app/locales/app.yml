@@ -51,10 +51,10 @@ common.default_exchange:
   zh-CN: （默认交换机）
 
 search.placeholder:
-  en: Search queues and exchanges
-  de: Queues und Exchanges suchen
-  ru: Поиск очередей и обменников
-  zh-CN: 搜索队列和交换机
+  en: Search
+  de: Suchen
+  ru: Поиск
+  zh-CN: 搜索
 search.aria:
   en: Search queues
   de: Queues durchsuchen
@@ -1634,3 +1634,265 @@ error.nothing_to_tap:
   de: Diese Queue ist nur an den Default-Exchange gebunden, daher gibt es nichts zu kopieren. Binde sie an einen Exchange, um sie live zu beobachten.
   ru: Эта очередь привязана только к обменнику по умолчанию, копировать нечего. Привяжите её к обменнику, чтобы наблюдать вживую.
   zh-CN: 此队列只绑定了默认交换机，没有可复制的内容。请将其绑定到某个交换机后再实时监视。
+
+# Connections and channels
+column.connection:
+  en: Connection
+  de: Verbindung
+  ru: Подключение
+  zh-CN: 连接
+column.channel:
+  en: Channel
+  de: Kanal
+  ru: Канал
+  zh-CN: 通道
+column.user:
+  en: User
+  de: Benutzer
+  ru: Пользователь
+  zh-CN: 用户
+column.client:
+  en: Client
+  de: Client
+  ru: Клиент
+  zh-CN: 客户端
+column.protocol:
+  en: Protocol
+  de: Protokoll
+  ru: Протокол
+  zh-CN: 协议
+column.channels:
+  en: Channels
+  de: Kanäle
+  ru: Каналы
+  zh-CN: 通道
+column.from_client:
+  en: From client
+  de: Vom Client
+  ru: От клиента
+  zh-CN: 来自客户端
+column.to_client:
+  en: To client
+  de: Zum Client
+  ru: К клиенту
+  zh-CN: 发往客户端
+column.mode:
+  en: Mode
+  de: Modus
+  ru: Режим
+  zh-CN: 模式
+column.prefetch:
+  en: Prefetch
+  de: Prefetch
+  ru: Prefetch
+  zh-CN: 预取
+column.ack_rate:
+  en: Ack/s
+  de: Ack/s
+  ru: Подтв./с
+  zh-CN: 确认/秒
+connection.none:
+  en: No client connections
+  de: Keine Client-Verbindungen
+  ru: Нет клиентских подключений
+  zh-CN: 没有客户端连接
+connection.missing:
+  en: This connection is closed.
+  de: Diese Verbindung ist geschlossen.
+  ru: Это подключение закрыто.
+  zh-CN: 此连接已关闭。
+connection.peer:
+  en: Client address
+  de: Client-Adresse
+  ru: Адрес клиента
+  zh-CN: 客户端地址
+connection.auth:
+  en: Authentication
+  de: Authentifizierung
+  ru: Аутентификация
+  zh-CN: 认证方式
+connection.heartbeat:
+  en: Heartbeat
+  de: Heartbeat
+  ru: Heartbeat
+  zh-CN: 心跳
+connection.heartbeat_off:
+  en: "Off"
+  de: Aus
+  ru: Выключен
+  zh-CN: 关闭
+connection.seconds:
+  en: "%{value} s"
+  de: "%{value} s"
+  ru: "%{value} с"
+  zh-CN: "%{value} 秒"
+connection.frame_max:
+  en: Max frame size
+  de: Max. Framegröße
+  ru: Макс. размер фрейма
+  zh-CN: 最大帧大小
+connection.channel_max:
+  en: Max channels
+  de: Max. Kanäle
+  ru: Макс. каналов
+  zh-CN: 最大通道数
+connection.tls:
+  en: TLS
+  de: TLS
+  ru: TLS
+  zh-CN: TLS
+connection.tls_protocol:
+  en: Protocol
+  de: Protokoll
+  ru: Протокол
+  zh-CN: 协议
+connection.tls_cipher:
+  en: Cipher
+  de: Verschlüsselung
+  ru: Шифр
+  zh-CN: 加密套件
+connection.tls_key_exchange:
+  en: Key exchange
+  de: Schlüsselaustausch
+  ru: Обмен ключами
+  zh-CN: 密钥交换
+connection.tls_hash:
+  en: Hash
+  de: Hash
+  ru: Хеш
+  zh-CN: 哈希
+connection.cert_subject:
+  en: Client certificate
+  de: Client-Zertifikat
+  ru: Сертификат клиента
+  zh-CN: 客户端证书
+connection.cert_issuer:
+  en: Certificate issuer
+  de: Zertifikatsaussteller
+  ru: Издатель сертификата
+  zh-CN: 证书颁发者
+connection.cert_validity:
+  en: Certificate validity
+  de: Zertifikatsgültigkeit
+  ru: Срок действия сертификата
+  zh-CN: 证书有效期
+connection.channels:
+  en: "Channels %{count}"
+  de: "Kanäle %{count}"
+  ru: "Каналы %{count}"
+  zh-CN: "通道 %{count}"
+connection.capabilities:
+  en: Client capabilities
+  de: Client-Fähigkeiten
+  ru: Возможности клиента
+  zh-CN: 客户端能力
+connection.client_properties:
+  en: Client properties
+  de: Client-Eigenschaften
+  ru: Свойства клиента
+  zh-CN: 客户端属性
+channel.none:
+  en: No channels
+  de: Keine Kanäle
+  ru: Нет каналов
+  zh-CN: 没有通道
+channel.missing:
+  en: This channel is closed.
+  de: Dieser Kanal ist geschlossen.
+  ru: Этот канал закрыт.
+  zh-CN: 此通道已关闭。
+channel.number:
+  en: "Channel %{number}"
+  de: "Kanal %{number}"
+  ru: "Канал %{number}"
+  zh-CN: "通道 %{number}"
+channel.summary:
+  en: "Consumers: %{consumers} · Prefetch: %{prefetch} · Unacked: %{unacked}"
+  de: "Consumer: %{consumers} · Prefetch: %{prefetch} · Unbestätigt: %{unacked}"
+  ru: "Потребители: %{consumers} · Prefetch: %{prefetch} · Без подтв.: %{unacked}"
+  zh-CN: "消费者：%{consumers} · 预取：%{prefetch} · 未确认：%{unacked}"
+channel.queue:
+  en: Queue
+  de: Queue
+  ru: Очередь
+  zh-CN: 队列
+channel.unlimited:
+  en: Unlimited
+  de: Unbegrenzt
+  ru: Без ограничения
+  zh-CN: 无限制
+channel.confirm:
+  en: Publisher confirms
+  de: Publisher Confirms
+  ru: Подтверждения публикации
+  zh-CN: 发布确认
+channel.transactional:
+  en: Transactional
+  de: Transaktional
+  ru: Транзакционный
+  zh-CN: 事务模式
+channel.unconfirmed:
+  en: Unconfirmed
+  de: Unbestätigt (Publish)
+  ru: Не подтверждено брокером
+  zh-CN: 未确认发布
+close.open:
+  en: Close
+  de: Schließen
+  ru: Закрыть
+  zh-CN: 关闭
+close.tooltip:
+  en: Disconnect this client
+  de: Diesen Client trennen
+  ru: Отключить этого клиента
+  zh-CN: 断开此客户端
+close.title:
+  en: "Close connection \"%{name}\""
+  de: "Verbindung „%{name}“ schließen"
+  ru: "Закрыть подключение «%{name}»"
+  zh-CN: "关闭连接“%{name}”"
+close.what_happens:
+  en: What happens
+  de: Was passiert
+  ru: Что произойдёт
+  zh-CN: 会发生什么
+close.description:
+  en: "The client is disconnected and all its channels are closed (channels: %{channels}). Messages it has not acknowledged go back to their queues and may be delivered again. Many client libraries reconnect on their own."
+  de: "Der Client wird getrennt und alle seine Kanäle werden geschlossen (Kanäle: %{channels}). Nicht bestätigte Nachrichten gehen zurück in ihre Queues und können erneut zugestellt werden. Viele Client-Bibliotheken verbinden sich von selbst neu."
+  ru: "Клиент будет отключён, все его каналы закрыты (каналов: %{channels}). Неподтверждённые сообщения вернутся в свои очереди и могут быть доставлены повторно. Многие клиентские библиотеки переподключаются сами."
+  zh-CN: "客户端将被断开，其所有通道都会关闭（通道：%{channels}）。它尚未确认的消息会回到各自的队列，并可能被再次投递。许多客户端库会自动重连。"
+close.reason:
+  en: Reason
+  de: Grund
+  ru: Причина
+  zh-CN: 原因
+close.reason_hint:
+  en: optional, sent to the client; ASCII only
+  de: optional, wird an den Client gesendet; nur ASCII
+  ru: необязательно, отправляется клиенту; только ASCII
+  zh-CN: 可选，会发送给客户端；仅限 ASCII
+close.reason_placeholder:
+  en: e.g. maintenance
+  de: z. B. maintenance
+  ru: например, maintenance
+  zh-CN: 例如 maintenance
+close.submit:
+  en: Close connection
+  de: Verbindung schließen
+  ru: Закрыть подключение
+  zh-CN: 关闭连接
+close.done:
+  en: "Connection \"%{name}\" closed"
+  de: "Verbindung „%{name}“ geschlossen"
+  ru: "Подключение «%{name}» закрыто"
+  zh-CN: "已关闭连接“%{name}”"
+close.error.ascii:
+  en: The broker can only pass on ASCII letters, digits and punctuation in the reason.
+  de: Der Broker kann im Grund nur ASCII-Buchstaben, Ziffern und Satzzeichen weitergeben.
+  ru: Брокер может передать в причине только латинские буквы ASCII, цифры и знаки препинания.
+  zh-CN: 代理只能在原因中传递 ASCII 字母、数字和标点。
+close.error.too_long:
+  en: "The reason is too long (at most %{max} characters)."
+  de: "Der Grund ist zu lang (höchstens %{max} Zeichen)."
+  ru: "Причина слишком длинная (не более %{max} символов)."
+  zh-CN: "原因过长（最多 %{max} 个字符）。"

@@ -8,6 +8,7 @@ mod api;
 mod bindings;
 pub mod body;
 mod cluster;
+mod connections;
 mod detail;
 mod exchanges;
 mod features;
@@ -25,6 +26,11 @@ pub use bindings::{
     BindingInputError, ExchangeRef, NewBinding, add_binding, list_exchanges, remove_binding,
 };
 pub use cluster::ClusterSummary;
+pub use connections::{
+    ChannelConsumer, ChannelDetail, ChannelSummary, CloseReasonError, ConnectionDetail,
+    ConnectionSummary, MAX_REASON, TlsInfo, close_connection, load_channel_detail,
+    load_connection_detail, validate_close_reason,
+};
 pub use detail::{BindingInfo, ConsumerInfo, QueueDetail, QueueKey, load_queue_detail};
 pub use exchanges::{
     DestinationKind, ExchangeBinding, ExchangeDetail, ExchangeInputError, ExchangeKey,
@@ -112,6 +118,12 @@ pub enum CoreError {
     ExchangeExists(ExchangeKey),
     #[error("no exchange named \"{}\" in {}", .0.name, .0.vhost)]
     ExchangeMissing(ExchangeKey),
+    #[error("invalid close reason: {0}")]
+    CloseReason(#[from] CloseReasonError),
+    #[error("no connection named \"{0}\"")]
+    ConnectionMissing(String),
+    #[error("no channel named \"{0}\"")]
+    ChannelMissing(String),
     #[error("{0}")]
     Amqp(String),
     /// Only streams can be read without consuming; carries the actual type.
@@ -154,10 +166,29 @@ pub struct Snapshot {
     pub queues: Vec<QueueSummary>,
     /// Sorted by vhost, then name; the default exchange first in its vhost.
     pub exchanges: Vec<ExchangeSummary>,
+    /// Only read when asked for: busy brokers have many of these.
+    pub connections: Option<Vec<ConnectionSummary>>,
+    /// Only read when asked for, sorted by connection, then number.
+    pub channels: Option<Vec<ChannelSummary>>,
+}
+
+/// Lists a poll reads on top of the overview, queues and exchanges.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SnapshotExtras {
+    pub connections: bool,
+    pub channels: bool,
 }
 
 /// Reads the cluster overview, every queue and every exchange (with live rates).
 pub async fn load_snapshot(profile: &ConnectionProfile) -> Result<Snapshot, CoreError> {
+    load_snapshot_with(profile, SnapshotExtras::default()).await
+}
+
+/// [`load_snapshot`], plus connections and channels when `extras` asks.
+pub async fn load_snapshot_with(
+    profile: &ConnectionProfile,
+    extras: SnapshotExtras,
+) -> Result<Snapshot, CoreError> {
     let endpoint = profile.api_endpoint()?;
     let overview_client = Client::new(
         endpoint.clone(),
@@ -171,10 +202,20 @@ pub async fn load_snapshot(profile: &ConnectionProfile) -> Result<Snapshot, Core
 
     let queues = queues::fetch(profile).await?;
     let exchanges = exchanges::fetch(profile).await?;
+    let connections = match extras.connections {
+        true => Some(connections::fetch_connections(profile).await?),
+        false => None,
+    };
+    let channels = match extras.channels {
+        true => Some(connections::fetch_channels(profile).await?),
+        false => None,
+    };
     Ok(Snapshot {
         cluster: ClusterSummary::from(&overview),
         queues,
         exchanges,
+        connections,
+        channels,
     })
 }
 

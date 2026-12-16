@@ -41,6 +41,15 @@ pub fn bytes(value: u64) -> String {
     }
 }
 
+/// Bytes per second: `0`, `512 B/s`, `23.7 KiB/s`.
+pub fn byte_rate(value: f64) -> String {
+    if value < 1.0 {
+        "0".into()
+    } else {
+        format!("{}/s", bytes(value.round() as u64))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -51,6 +60,13 @@ mod tests {
         assert_eq!(bytes(512), "512 B");
         assert_eq!(bytes(24_240), "23.7 KiB");
         assert_eq!(bytes(5_605_582), "5.3 MiB");
+    }
+
+    #[test]
+    fn byte_rates() {
+        assert_eq!(byte_rate(0.2), "0");
+        assert_eq!(byte_rate(22.4), "22 B/s");
+        assert_eq!(byte_rate(24_240.0), "23.7 KiB/s");
     }
 
     #[test]
