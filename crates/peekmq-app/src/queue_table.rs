@@ -12,9 +12,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use peekmq_core::{
-    FeatureKind, QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat,
-};
+use peekmq_core::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
 
 use crate::format;
 
@@ -145,18 +143,6 @@ impl Col {
             Col::State => a.state.cmp(&b.state),
             _ => self.value(a).total_cmp(&self.value(b)),
         }
-    }
-}
-
-/// Flags are neutral, limits informational, dead-lettering stands out.
-fn feature_tag(kind: FeatureKind) -> Tag {
-    match kind {
-        FeatureKind::MessageTtl
-        | FeatureKind::Expires
-        | FeatureKind::MaxLength
-        | FeatureKind::MaxLengthBytes => Tag::info(),
-        FeatureKind::DeadLetterExchange | FeatureKind::DeadLetterRoutingKey => Tag::warning(),
-        _ => Tag::secondary(),
     }
 }
 
@@ -353,7 +339,7 @@ impl TableDelegate for QueueTable {
                             .tooltip(move |window, cx| {
                                 Tooltip::new(detail.clone()).build(window, cx)
                             })
-                            .child(feature_tag(feature.kind).xsmall().child(feature.label()))
+                            .child(Tag::secondary().xsmall().child(feature.label()))
                     }))
                     .into_any_element(),
                 Col::State => {
