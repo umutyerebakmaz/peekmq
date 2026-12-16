@@ -1387,3 +1387,33 @@ view.display_truncated:
   de: Die Nachricht ist groß; nur ihr Anfang wird angezeigt.
   ru: Сообщение большое; показано только его начало.
   zh-CN: 消息较大，仅显示开头部分。
+tap.start:
+  en: Watch live
+  de: Live beobachten
+  ru: Смотреть вживую
+  zh-CN: 实时监视
+tap.stop:
+  en: Stop watching
+  de: Beobachtung beenden
+  ru: Остановить
+  zh-CN: 停止监视
+tap.info_title:
+  en: "Watching live; bindings copied: %{bindings}"
+  de: "Live-Beobachtung; kopierte Bindings: %{bindings}"
+  ru: "Наблюдение вживую; скопировано привязок: %{bindings}"
+  zh-CN: "正在实时监视；已复制绑定：%{bindings}"
+tap.info:
+  en: A temporary queue with the same bindings receives a copy of each new message. This queue is not touched. Messages already waiting, and messages sent straight to this queue through the default exchange, are not shown.
+  de: Eine temporäre Queue mit denselben Bindings erhält eine Kopie jeder neuen Nachricht. Diese Queue bleibt unberührt. Bereits wartende Nachrichten und Nachrichten, die über den Default-Exchange direkt an diese Queue gehen, werden nicht angezeigt.
+  ru: Временная очередь с теми же привязками получает копию каждого нового сообщения. Эта очередь не затрагивается. Уже ожидающие сообщения и сообщения, отправленные напрямую в эту очередь через обменник по умолчанию, не показываются.
+  zh-CN: 一个具有相同绑定的临时队列会收到每条新消息的副本，本队列不受影响。已在等待的消息，以及通过默认交换机直接发送到本队列的消息不会显示。
+tap.waiting:
+  en: Waiting for new messages…
+  de: Warte auf neue Nachrichten…
+  ru: Ожидание новых сообщений…
+  zh-CN: 正在等待新消息…
+error.nothing_to_tap:
+  en: This queue is bound only to the default exchange, so there is nothing to copy. Bind it to an exchange to watch it live.
+  de: Diese Queue ist nur an den Default-Exchange gebunden, daher gibt es nichts zu kopieren. Binde sie an einen Exchange, um sie live zu beobachten.
+  ru: Эта очередь привязана только к обменнику по умолчанию, копировать нечего. Привяжите её к обменнику, чтобы наблюдать вживую.
+  zh-CN: 此队列只绑定了默认交换机，没有可复制的内容。请将其绑定到某个交换机后再实时监视。

@@ -24,7 +24,7 @@ are closed source and paid. PeekMQ aims to be the free, open alternative.
 - [ ] Saved connections, passwords in the OS keychain
 - [ ] Exchanges, bindings and a routing graph
 - [x] Peek at stream queues without consuming them (from the first message, the latest or an offset); JSON, text and hex views
-- [ ] Peek at classic and quorum queues without consuming them (temporary queue bound to the exchange)
+- [x] Watch classic and quorum queues live without touching them (a temporary queue copies their bindings)
 - [ ] Dead-letter queues: inspect, filter, republish with throttling
 - [ ] Publish messages, move and replay
 - [ ] Multiple clusters side by side

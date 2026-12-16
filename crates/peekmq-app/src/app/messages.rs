@@ -15,7 +15,9 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use peekmq_core::{AmqpOptions, BindingInfo, CoreError, MAX_GET, MAX_PEEK, QueueKey, StreamStart};
+use peekmq_core::{
+    AmqpOptions, BindingInfo, CoreError, MAX_GET, MAX_PEEK, PeekedMessage, QueueKey, StreamStart,
+};
 use rust_i18n::t;
 
 use super::binding_form::BindingForm;
@@ -309,6 +311,113 @@ impl PeekMq {
         }));
     }
 
+    /// Starts copying new messages routed to the selected queue into a
+    /// temporary queue of our own. The selected queue is not touched.
+    fn start_tap(&mut self, cx: &mut Context<Self>) {
+        let (Some(profile), Some(key)) = (self.profile.clone(), self.selected.clone()) else {
+            return;
+        };
+        self.messages = MessagesState::Loading;
+        cx.notify();
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<TapEvent>(256);
+        let request = key.clone();
+        let io = runtime().spawn(async move {
+            let mut tap =
+                match peekmq_core::start_tap(&profile, &request, AmqpOptions::default()).await {
+                    Ok(tap) => tap,
+                    Err(err) => {
+                        let _ = tx.send(TapEvent::Failed(err)).await;
+                        return;
+                    }
+                };
+            if tx
+                .send(TapEvent::Started(tap.bindings.len()))
+                .await
+                .is_err()
+            {
+                tap.stop().await;
+                return;
+            }
+            loop {
+                tokio::select! {
+                    // The view dropped the receiver: stop and delete the tap queue.
+                    _ = tx.closed() => break,
+                    next = tap.next() => match next {
+                        Some(Ok(message)) => {
+                            if tx.send(TapEvent::Message(Box::new(message))).await.is_err() {
+                                break;
+                            }
+                        }
+                        Some(Err(err)) => {
+                            let _ = tx.send(TapEvent::Failed(err)).await;
+                            break;
+                        }
+                        None => break,
+                    },
+                }
+            }
+            tap.stop().await;
+        });
+        self._messages_load = Some(cx.spawn(async move |this, cx| {
+            // Aborting is a backstop; dropping `rx` already ends the loop.
+            let _io = AbortOnDrop(io);
+            while let Some(event) = rx.recv().await {
+                let keep_going = this
+                    .update(cx, |this, cx| {
+                        if this.selected.as_ref() != Some(&key) {
+                            return false;
+                        }
+                        let go = this.on_tap_event(event);
+                        cx.notify();
+                        go
+                    })
+                    .unwrap_or(false);
+                if !keep_going {
+                    break;
+                }
+            }
+        }));
+    }
+
+    /// Applies one tap event; `false` once the tap has ended.
+    fn on_tap_event(&mut self, event: TapEvent) -> bool {
+        match event {
+            TapEvent::Started(bindings) => {
+                self.messages = MessagesState::Live {
+                    messages: Vec::new(),
+                    received: 0,
+                    bindings,
+                };
+                true
+            }
+            TapEvent::Message(message) => {
+                if let MessagesState::Live {
+                    messages, received, ..
+                } = &mut self.messages
+                {
+                    messages.insert(0, MessageView::from_peek(&message));
+                    messages.truncate(TAP_KEEP);
+                    *received += 1;
+                }
+                true
+            }
+            TapEvent::Failed(err) => {
+                self.messages = MessagesState::Failed(error_text(&err));
+                false
+            }
+        }
+    }
+
+    /// Stops the tap and keeps what it showed.
+    fn stop_tap(&mut self, cx: &mut Context<Self>) {
+        self._messages_load = None;
+        if let MessagesState::Live { messages, .. } = &mut self.messages {
+            let kept = std::mem::take(messages);
+            self.messages = MessagesState::Ready(kept);
+        }
+        cx.notify();
+    }
+
     pub(super) fn render_messages_tab(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let loading = matches!(self.messages, MessagesState::Loading);
@@ -388,26 +497,55 @@ impl PeekMq {
                 .small();
             (controls.into_any_element(), notice)
         } else {
-            let controls =
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .child(publish)
-                    .child(div().flex_1())
-                    .child(count)
-                    .child(
-                        Button::new("get-messages")
-                            .label(t!("get.open"))
-                            .small()
-                            .warning()
-                            .loading(loading)
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.confirm_get_messages(window, cx)
-                            })),
-                    );
-            let notice = Alert::warning("get-warning", t!("get.warning").to_string())
-                .title(t!("get.warning_title"))
-                .small();
+            let live = matches!(self.messages, MessagesState::Live { .. });
+            let tap_button = if live {
+                Button::new("tap-stop")
+                    .label(t!("tap.stop"))
+                    .small()
+                    .on_click(cx.listener(|this, _, _, cx| this.stop_tap(cx)))
+            } else {
+                Button::new("tap-start")
+                    .label(t!("tap.start"))
+                    .small()
+                    .primary()
+                    .on_click(cx.listener(|this, _, _, cx| this.start_tap(cx)))
+            };
+            let controls = v_flex()
+                .gap_2()
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(publish)
+                        .child(div().flex_1())
+                        .child(tap_button),
+                )
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .justify_end()
+                        .child(count)
+                        .child(
+                            Button::new("get-messages")
+                                .label(t!("get.open"))
+                                .small()
+                                .warning()
+                                .loading(loading)
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.confirm_get_messages(window, cx)
+                                })),
+                        ),
+                );
+            let notice = if let MessagesState::Live { bindings, .. } = &self.messages {
+                Alert::info("tap-info", t!("tap.info").to_string())
+                    .title(t!("tap.info_title", bindings = bindings))
+                    .small()
+            } else {
+                Alert::warning("get-warning", t!("get.warning").to_string())
+                    .title(t!("get.warning_title"))
+                    .small()
+            };
             (controls.into_any_element(), notice)
         };
 
@@ -426,6 +564,20 @@ impl PeekMq {
                     muted(&t!("get.empty"), cx)
                 }
             }
+            MessagesState::Live { messages, .. } if messages.is_empty() => {
+                muted(&t!("tap.waiting"), cx)
+            }
+            MessagesState::Live {
+                messages, received, ..
+            } => v_flex()
+                .gap_2()
+                .children(
+                    messages
+                        .iter()
+                        .enumerate()
+                        .map(|(pos, m)| message_card(received - 1 - pos, m, cx)),
+                )
+                .into_any_element(),
             MessagesState::Ready(messages) => v_flex()
                 .gap_2()
                 .children(
@@ -452,4 +604,22 @@ fn muted(text: &str, cx: &App) -> AnyElement {
         .text_color(cx.theme().muted_foreground)
         .child(text.to_string())
         .into_any_element()
+}
+
+/// The live view keeps this many copies; older ones scroll away.
+const TAP_KEEP: usize = 500;
+
+enum TapEvent {
+    Started(usize),
+    Message(Box<PeekedMessage>),
+    Failed(CoreError),
+}
+
+/// Aborts a tokio task when the GPUI task holding it is dropped.
+struct AbortOnDrop(tokio::task::JoinHandle<()>);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
 }
