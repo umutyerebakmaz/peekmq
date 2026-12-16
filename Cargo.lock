@@ -4980,6 +4980,7 @@ dependencies = [
 name = "peekmq-core"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "rabbitmq_http_client",
  "reqwest 0.13.5",
  "serde",

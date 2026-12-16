@@ -76,6 +76,26 @@ impl<'a> Api<'a> {
             .map(drop)
     }
 
+    /// `POST` a JSON body and decode the JSON answer.
+    pub(crate) async fn post_json<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        body: &serde_json::Value,
+    ) -> Result<T, CoreError> {
+        self.send(self.request(reqwest::Method::POST, path).json(body))
+            .await?
+            .json()
+            .await
+            .map_err(|e| CoreError::Http(e.without_url().to_string()))
+    }
+
+    /// `POST` a JSON body when the answer carries nothing we need.
+    pub(crate) async fn post(&self, path: &str, body: &serde_json::Value) -> Result<(), CoreError> {
+        self.send(self.request(reqwest::Method::POST, path).json(body))
+            .await
+            .map(drop)
+    }
+
     pub(crate) async fn delete(&self, path: &str) -> Result<(), CoreError> {
         self.send(self.request(reqwest::Method::DELETE, path))
             .await

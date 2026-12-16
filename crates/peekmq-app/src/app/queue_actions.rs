@@ -115,6 +115,7 @@ impl PeekMq {
                 .ok_text(ok.clone())
                 .ok_variant(ButtonVariant::Danger)
                 .cancel_text(t!("common.cancel"))
+                .show_cancel(true)
                 .on_ok(move |_, window, cx| {
                     let key = key.clone();
                     let _ = view.update(cx, |this, cx| this.run(action, key, window, cx));

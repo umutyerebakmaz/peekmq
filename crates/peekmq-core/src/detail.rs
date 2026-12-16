@@ -60,6 +60,9 @@ pub struct BindingInfo {
     pub source: String,
     pub routing_key: String,
     pub arguments: String,
+    /// Identifies the binding when deleting it (`routing_key` plus an
+    /// arguments hash), as the broker reports it.
+    pub properties_key: String,
 }
 
 impl BindingInfo {
@@ -138,6 +141,7 @@ struct ApiBinding {
     source: String,
     routing_key: String,
     arguments: Map<String, Value>,
+    properties_key: String,
 }
 
 fn show(value: &Value) -> String {
@@ -185,6 +189,7 @@ fn build(q: ApiQueueDetail, bindings: Vec<ApiBinding>) -> QueueDetail {
         .map(|b| BindingInfo {
             source: b.source,
             routing_key: b.routing_key,
+            properties_key: b.properties_key,
             arguments: if b.arguments.is_empty() {
                 String::new()
             } else {

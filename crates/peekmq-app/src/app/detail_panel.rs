@@ -56,6 +56,16 @@ impl PeekMq {
                     .when(matches!(self.detail, DetailState::Ready(_)), |actions| {
                         actions
                             .child(
+                                Button::new("move-messages")
+                                    .outline()
+                                    .xsmall()
+                                    .label(t!("detail.move"))
+                                    .tooltip(t!("detail.move_tooltip"))
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.open_move(window, cx)
+                                    })),
+                            )
+                            .child(
                                 Button::new("purge-queue")
                                     .outline()
                                     .xsmall()
@@ -112,6 +122,7 @@ impl PeekMq {
     fn render_detail_body(&self, d: &QueueDetail, cx: &mut Context<Self>) -> AnyElement {
         let tabs = [
             (DetailTab::Overview, t!("detail.tab.overview").to_string()),
+            (DetailTab::Messages, t!("detail.tab.messages").to_string()),
             (
                 DetailTab::Consumers,
                 t!("detail.tab.consumers", count = d.consumers.len()).to_string(),
@@ -134,6 +145,7 @@ impl PeekMq {
             .on_click(move |ix: &usize, _, cx| {
                 let tab = [
                     DetailTab::Overview,
+                    DetailTab::Messages,
                     DetailTab::Consumers,
                     DetailTab::Bindings,
                 ][*ix];
@@ -147,6 +159,7 @@ impl PeekMq {
         let content = match self.detail_tab {
             DetailTab::Overview => overview(d, cx),
             DetailTab::Consumers => consumers(d, cx),
+            DetailTab::Messages => self.render_messages_tab(cx),
             DetailTab::Bindings => bindings(d, cx),
         };
 
@@ -405,11 +418,30 @@ fn consumers(d: &QueueDetail, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn bindings(d: &QueueDetail, cx: &App) -> AnyElement {
-    let theme = cx.theme();
+fn bindings(d: &QueueDetail, cx: &mut Context<PeekMq>) -> AnyElement {
+    let add = h_flex().justify_end().child(
+        Button::new("add-binding")
+            .label(t!("binding_form.open"))
+            .small()
+            .primary()
+            .on_click(cx.listener(|this, _, window, cx| this.open_add_binding(window, cx))),
+    );
+    let theme = cx.theme().clone();
     v_flex()
         .gap_2()
-        .children(d.bindings.iter().map(|b| {
+        .child(add)
+        .children(d.bindings.iter().enumerate().map(|(ix, b)| {
+            let remove = (!b.is_default_exchange()).then(|| {
+                let binding = b.clone();
+                Button::new(("remove-binding", ix))
+                    .ghost()
+                    .xsmall()
+                    .label(t!("unbind.button"))
+                    .tooltip(t!("unbind.tooltip"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.confirm_remove_binding(binding.clone(), window, cx)
+                    }))
+            });
             let source = if b.is_default_exchange() {
                 t!("common.default_exchange").to_string()
             } else {
@@ -430,7 +462,14 @@ fn bindings(d: &QueueDetail, cx: &App) -> AnyElement {
                                 .text_color(theme.muted_foreground)
                                 .child(t!("binding.from")),
                         )
-                        .child(div().font_weight(FontWeight::MEDIUM).child(source)),
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(source),
+                        )
+                        .children(remove),
                 )
                 .child(
                     h_flex()

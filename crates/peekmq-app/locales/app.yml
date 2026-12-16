@@ -954,3 +954,356 @@ error.queue_exists:
   de: "Eine Queue namens „%{name}“ existiert bereits in %{vhost}."
   ru: "Очередь «%{name}» уже существует в %{vhost}."
   zh-CN: "虚拟主机 %{vhost} 中已存在名为“%{name}”的队列。"
+
+common.close:
+  en: Close
+  de: Schließen
+  ru: Закрыть
+  zh-CN: 关闭
+
+error.queue_missing:
+  en: "There is no queue named \"%{name}\" in %{vhost}."
+  de: "In %{vhost} gibt es keine Queue namens „%{name}“."
+  ru: "В %{vhost} нет очереди «%{name}»."
+  zh-CN: "虚拟主机 %{vhost} 中没有名为“%{name}”的队列。"
+error.move_in_progress:
+  en: "Messages are already being moved out of \"%{name}\". Wait for that move to finish."
+  de: "Aus „%{name}“ werden bereits Nachrichten verschoben. Warte, bis das abgeschlossen ist."
+  ru: "Сообщения из «%{name}» уже перемещаются. Дождитесь окончания."
+  zh-CN: "“%{name}”中的消息正在移动，请等待完成。"
+
+detail.tab.messages:
+  en: Messages
+  de: Nachrichten
+  ru: Сообщения
+  zh-CN: 消息
+detail.move:
+  en: Move
+  de: Verschieben
+  ru: Переместить
+  zh-CN: 移动
+detail.move_tooltip:
+  en: Move every message to another queue
+  de: Alle Nachrichten in eine andere Queue verschieben
+  ru: Переместить все сообщения в другую очередь
+  zh-CN: 将所有消息移动到另一个队列
+
+publish.open:
+  en: Publish message
+  de: Nachricht senden
+  ru: Опубликовать сообщение
+  zh-CN: 发布消息
+publish.title:
+  en: "Publish to \"%{name}\""
+  de: "An „%{name}“ senden"
+  ru: "Публикация в «%{name}»"
+  zh-CN: "发布到“%{name}”"
+publish.exchange:
+  en: Exchange
+  de: Exchange
+  ru: Обменник
+  zh-CN: 交换机
+publish.exchange_hint:
+  en: empty for the default exchange
+  de: leer für den Standard-Exchange
+  ru: пусто для обменника по умолчанию
+  zh-CN: 留空表示默认交换机
+publish.routing_key:
+  en: Routing key
+  de: Routing-Key
+  ru: Ключ маршрутизации
+  zh-CN: 路由键
+publish.payload:
+  en: Payload
+  de: Inhalt
+  ru: Содержимое
+  zh-CN: 消息体
+publish.text:
+  en: Text
+  de: Text
+  ru: Текст
+  zh-CN: 文本
+publish.base64:
+  en: Base64
+  de: Base64
+  ru: Base64
+  zh-CN: Base64
+publish.content_type:
+  en: Content type
+  de: Inhaltstyp
+  ru: Тип содержимого
+  zh-CN: 内容类型
+publish.content_type_placeholder:
+  en: e.g. application/json
+  de: z. B. application/json
+  ru: напр. application/json
+  zh-CN: 例如 application/json
+publish.persistent:
+  en: Persistent
+  de: Persistent
+  ru: Постоянное
+  zh-CN: 持久消息
+publish.headers:
+  en: Headers
+  de: Header
+  ru: Заголовки
+  zh-CN: 消息头
+publish.headers_placeholder:
+  en: "one per line: name: value"
+  de: "einer pro Zeile: Name: Wert"
+  ru: "по одному в строке: имя: значение"
+  zh-CN: "每行一个：名称: 值"
+publish.submit:
+  en: Publish
+  de: Senden
+  ru: Опубликовать
+  zh-CN: 发布
+publish.done:
+  en: Message published.
+  de: Nachricht gesendet.
+  ru: Сообщение опубликовано.
+  zh-CN: 消息已发布。
+publish.unrouted:
+  en: The broker accepted the message, but no queue matched it, so it was dropped.
+  de: Der Broker hat die Nachricht angenommen, aber keine Queue passte, daher wurde sie verworfen.
+  ru: Брокер принял сообщение, но ни одна очередь не подошла, поэтому оно отброшено.
+  zh-CN: 代理已接收该消息，但没有匹配的队列，因此消息被丢弃。
+publish.error.base64:
+  en: The payload is not valid Base64.
+  de: Der Inhalt ist kein gültiges Base64.
+  ru: Содержимое не является корректным Base64.
+  zh-CN: 消息体不是有效的 Base64。
+publish.error.header:
+  en: "Header line %{line} is not in the form name: value."
+  de: "Header-Zeile %{line} hat nicht die Form Name: Wert."
+  ru: "Строка заголовка %{line} не в формате имя: значение."
+  zh-CN: "第 %{line} 行消息头不是“名称: 值”格式。"
+
+get.open:
+  en: Get messages
+  de: Nachrichten abrufen
+  ru: Получить сообщения
+  zh-CN: 获取消息
+get.count:
+  en: Number of messages
+  de: Anzahl der Nachrichten
+  ru: Количество сообщений
+  zh-CN: 消息数量
+get.warning_title:
+  en: Getting messages changes the queue
+  de: Abrufen verändert die Queue
+  ru: Получение сообщений изменяет очередь
+  zh-CN: 获取消息会改变队列
+get.warning:
+  en: The broker takes each message off the queue and puts it back. Messages are marked redelivered and their order can change. Consumers may receive them in the meantime.
+  de: Der Broker nimmt jede Nachricht aus der Queue und stellt sie zurück. Nachrichten werden als erneut zugestellt markiert und ihre Reihenfolge kann sich ändern. Consumer können sie in der Zwischenzeit erhalten.
+  ru: Брокер забирает каждое сообщение из очереди и возвращает его обратно. Сообщения помечаются как повторно доставленные, их порядок может измениться. Потребители могут получить их в это время.
+  zh-CN: 代理会从队列中取出每条消息再放回。消息会被标记为重新投递，顺序可能改变，期间消费者也可能收到它们。
+get.idle:
+  en: Nothing read yet.
+  de: Noch nichts abgerufen.
+  ru: Пока ничего не прочитано.
+  zh-CN: 尚未读取消息。
+get.empty:
+  en: The queue has no ready messages.
+  de: Die Queue hat keine bereiten Nachrichten.
+  ru: В очереди нет готовых сообщений.
+  zh-CN: 队列中没有就绪消息。
+get.confirm_title:
+  en: "Get messages from \"%{name}\"?"
+  de: "Nachrichten aus „%{name}“ abrufen?"
+  ru: "Получить сообщения из «%{name}»?"
+  zh-CN: "从“%{name}”获取消息？"
+get.confirm_description:
+  en: "Up to %{count} messages are taken off the queue and requeued. They will be marked redelivered and may change position."
+  de: "Bis zu %{count} Nachrichten werden aus der Queue genommen und zurückgestellt. Sie werden als erneut zugestellt markiert und können ihre Position ändern."
+  ru: "До %{count} сообщ. будут извлечены из очереди и возвращены. Они будут помечены как повторно доставленные и могут сменить позицию."
+  zh-CN: "最多 %{count} 条消息将被取出并重新入队。它们会被标记为重新投递，位置可能改变。"
+get.confirm_ok:
+  en: Get and requeue
+  de: Abrufen und zurückstellen
+  ru: Получить и вернуть
+  zh-CN: 获取并重新入队
+get.error.count:
+  en: "Choose between 1 and %{max} messages."
+  de: "Wähle zwischen 1 und %{max} Nachrichten."
+  ru: "Укажите от 1 до %{max} сообщений."
+  zh-CN: "请选择 1 到 %{max} 条消息。"
+get.redelivered:
+  en: redelivered
+  de: erneut zugestellt
+  ru: повторно доставлено
+  zh-CN: 重新投递
+get.binary:
+  en: binary, Base64
+  de: binär, Base64
+  ru: двоичные, Base64
+  zh-CN: 二进制，Base64
+get.empty_body:
+  en: (empty body)
+  de: (leerer Inhalt)
+  ru: (пустое тело)
+  zh-CN: （空消息体）
+get.truncated:
+  en: "Only the first %{size} are shown."
+  de: "Nur die ersten %{size} werden angezeigt."
+  ru: "Показаны только первые %{size}."
+  zh-CN: "仅显示前 %{size}。"
+get.exchange:
+  en: exchange
+  de: Exchange
+  ru: обменник
+  zh-CN: 交换机
+get.header:
+  en: header
+  de: Header
+  ru: заголовок
+  zh-CN: 消息头
+
+binding_form.open:
+  en: Add binding
+  de: Binding hinzufügen
+  ru: Добавить привязку
+  zh-CN: 添加绑定
+binding_form.title:
+  en: "Bind \"%{name}\" to an exchange"
+  de: "„%{name}“ an einen Exchange binden"
+  ru: "Привязать «%{name}» к обменнику"
+  zh-CN: "将“%{name}”绑定到交换机"
+binding_form.exchange:
+  en: Exchange
+  de: Exchange
+  ru: Обменник
+  zh-CN: 交换机
+binding_form.routing_key_hint:
+  en: "topic patterns use * and #"
+  de: "Topic-Muster nutzen * und #"
+  ru: "в шаблонах topic используются * и #"
+  zh-CN: "topic 模式使用 * 和 #"
+binding_form.arguments:
+  en: Arguments
+  de: Argumente
+  ru: Аргументы
+  zh-CN: 参数
+binding_form.arguments_placeholder:
+  en: "JSON, e.g. {\"x-match\": \"all\"}"
+  de: "JSON, z. B. {\"x-match\": \"all\"}"
+  ru: "JSON, напр. {\"x-match\": \"all\"}"
+  zh-CN: "JSON，例如 {\"x-match\": \"all\"}"
+binding_form.submit:
+  en: Add binding
+  de: Binding hinzufügen
+  ru: Добавить привязку
+  zh-CN: 添加绑定
+binding_form.done:
+  en: "Bound to \"%{exchange}\"."
+  de: "An „%{exchange}“ gebunden."
+  ru: "Привязано к «%{exchange}»."
+  zh-CN: "已绑定到“%{exchange}”。"
+binding_form.error.no_exchange:
+  en: Choose an exchange.
+  de: Wähle einen Exchange.
+  ru: Выберите обменник.
+  zh-CN: 请选择交换机。
+binding_form.error.default_exchange:
+  en: Every queue is bound to the default exchange; it takes no other bindings.
+  de: Jede Queue ist an den Standard-Exchange gebunden; er nimmt keine weiteren Bindings an.
+  ru: Каждая очередь привязана к обменнику по умолчанию; других привязок он не принимает.
+  zh-CN: 每个队列都绑定到默认交换机，它不接受其他绑定。
+binding_form.error.arguments:
+  en: Arguments must be a JSON object.
+  de: Argumente müssen ein JSON-Objekt sein.
+  ru: Аргументы должны быть JSON-объектом.
+  zh-CN: 参数必须是 JSON 对象。
+
+unbind.button:
+  en: Remove
+  de: Entfernen
+  ru: Удалить
+  zh-CN: 移除
+unbind.tooltip:
+  en: Remove this binding
+  de: Dieses Binding entfernen
+  ru: Удалить эту привязку
+  zh-CN: 移除此绑定
+unbind.title:
+  en: Remove binding?
+  de: Binding entfernen?
+  ru: Удалить привязку?
+  zh-CN: 移除绑定？
+unbind.description:
+  en: "Messages published to \"%{exchange}\" with key \"%{key}\" will no longer reach \"%{queue}\"."
+  de: "Nachrichten an „%{exchange}“ mit dem Schlüssel „%{key}“ erreichen „%{queue}“ nicht mehr."
+  ru: "Сообщения, опубликованные в «%{exchange}» с ключом «%{key}», больше не попадут в «%{queue}»."
+  zh-CN: "发布到“%{exchange}”且路由键为“%{key}”的消息将不再到达“%{queue}”。"
+unbind.ok:
+  en: Remove binding
+  de: Binding entfernen
+  ru: Удалить привязку
+  zh-CN: 移除绑定
+unbind.done:
+  en: "Removed the binding from \"%{exchange}\"."
+  de: "Binding von „%{exchange}“ entfernt."
+  ru: "Привязка от «%{exchange}» удалена."
+  zh-CN: "已移除来自“%{exchange}”的绑定。"
+
+move.title:
+  en: "Move messages from \"%{name}\""
+  de: "Nachrichten aus „%{name}“ verschieben"
+  ru: "Перемещение сообщений из «%{name}»"
+  zh-CN: "从“%{name}”移动消息"
+move.destination:
+  en: Destination queue
+  de: Ziel-Queue
+  ru: Очередь назначения
+  zh-CN: 目标队列
+move.destination_hint:
+  en: "in %{vhost}"
+  de: "in %{vhost}"
+  ru: "в %{vhost}"
+  zh-CN: "位于 %{vhost}"
+move.destination_placeholder:
+  en: queue name
+  de: Name der Queue
+  ru: имя очереди
+  zh-CN: 队列名称
+move.what_happens:
+  en: What happens
+  de: Was passiert
+  ru: Что произойдёт
+  zh-CN: 将会发生什么
+move.description:
+  en: "Every message in \"%{source}\" (now: %{count}) is moved to \"%{destination}\" and removed from \"%{source}\". The broker does this with a shovel that removes itself when done. Messages held by consumers move once they are requeued."
+  de: "Alle Nachrichten in „%{source}“ (derzeit: %{count}) werden nach „%{destination}“ verschoben und aus „%{source}“ entfernt. Der Broker nutzt dafür einen Shovel, der sich danach selbst entfernt. Nachrichten bei Consumern folgen, sobald sie zurückgestellt werden."
+  ru: "Все сообщения из «%{source}» (сейчас: %{count}) будут перемещены в «%{destination}» и удалены из «%{source}». Брокер делает это через shovel, который удаляется по завершении. Сообщения у потребителей переместятся после возврата в очередь."
+  zh-CN: "“%{source}”中的所有消息（当前：%{count} 条）将移动到“%{destination}”并从“%{source}”中删除。代理通过 shovel 完成移动，完成后 shovel 会自行删除。消费者持有的消息在重新入队后才会移动。"
+move.submit:
+  en: Move messages
+  de: Nachrichten verschieben
+  ru: Переместить сообщения
+  zh-CN: 移动消息
+move.started:
+  en: "Moving messages to \"%{destination}\"."
+  de: "Nachrichten werden nach „%{destination}“ verschoben."
+  ru: "Сообщения перемещаются в «%{destination}»."
+  zh-CN: "正在将消息移动到“%{destination}”。"
+move.no_shovel_title:
+  en: Shovel plugins are not enabled
+  de: Shovel-Plugins sind nicht aktiviert
+  ru: Плагины shovel не включены
+  zh-CN: 未启用 shovel 插件
+move.no_shovel:
+  en: Moving messages needs the rabbitmq_shovel and rabbitmq_shovel_management plugins. Enable them on the broker, then try again.
+  de: Zum Verschieben werden die Plugins rabbitmq_shovel und rabbitmq_shovel_management benötigt. Aktiviere sie auf dem Broker und versuche es erneut.
+  ru: Для перемещения нужны плагины rabbitmq_shovel и rabbitmq_shovel_management. Включите их на брокере и повторите попытку.
+  zh-CN: 移动消息需要 rabbitmq_shovel 和 rabbitmq_shovel_management 插件。请在代理上启用后重试。
+move.error.no_destination:
+  en: Enter a destination queue.
+  de: Gib eine Ziel-Queue ein.
+  ru: Укажите очередь назначения.
+  zh-CN: 请输入目标队列。
+move.error.same_queue:
+  en: The destination is the same queue.
+  de: Das Ziel ist dieselbe Queue.
+  ru: Очередь назначения совпадает с исходной.
+  zh-CN: 目标队列与源队列相同。
