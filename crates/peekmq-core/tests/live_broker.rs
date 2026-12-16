@@ -231,3 +231,113 @@ async fn publishes_reads_binds_and_moves_messages() {
         .await
         .expect("delete target");
 }
+
+#[tokio::test]
+#[ignore = "needs a local RabbitMQ with the management plugin"]
+async fn creates_lists_publishes_to_and_deletes_an_exchange() {
+    use peekmq_core::{
+        CoreError, DestinationKind, ExchangeKey, NewBinding, NewExchange, NewQueue,
+        OutgoingMessage, PayloadEncoding, QueueType, add_binding, create_exchange, create_queue,
+        delete_exchange, delete_queue, list_exchange_types, load_exchange_detail, publish_message,
+    };
+
+    let profile = ConnectionProfile::local_default();
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let name = format!("peekmq-live-ex-{nanos}");
+    let types = list_exchange_types(&profile).await.expect("types");
+    assert_eq!(types[..4], ["direct", "fanout", "topic", "headers"]);
+
+    let exchange = NewExchange {
+        vhost: "/".into(),
+        name: name.clone(),
+        kind: "topic".into(),
+        durable: true,
+        auto_delete: false,
+        internal: false,
+        alternate_exchange: "amq.fanout".into(),
+        arguments: String::new(),
+    };
+    create_exchange(&profile, &exchange).await.expect("create");
+    assert!(matches!(
+        create_exchange(&profile, &exchange).await,
+        Err(CoreError::ExchangeExists(_))
+    ));
+
+    let queue = NewQueue {
+        vhost: "/".into(),
+        name: format!("peekmq-live-exq-{nanos}"),
+        kind: QueueType::Classic,
+        durable: true,
+        auto_delete: false,
+        message_ttl_ms: None,
+        max_length: None,
+        dead_letter_exchange: None,
+        dead_letter_routing_key: None,
+    };
+    create_queue(&profile, &queue).await.expect("queue");
+    add_binding(
+        &profile,
+        &NewBinding {
+            queue: queue.key(),
+            exchange: name.clone(),
+            routing_key: "order.*".into(),
+            arguments: String::new(),
+        },
+    )
+    .await
+    .expect("bind");
+
+    let routed = publish_message(
+        &profile,
+        &OutgoingMessage {
+            vhost: "/".into(),
+            exchange: name.clone(),
+            routing_key: "order.created".into(),
+            payload: "{}".into(),
+            encoding: PayloadEncoding::Text,
+            persistent: false,
+            content_type: None,
+            headers: String::new(),
+        },
+    )
+    .await
+    .expect("publish");
+    assert!(routed);
+
+    let snapshot = load_snapshot(&profile).await.expect("snapshot");
+    let row = snapshot
+        .exchanges
+        .iter()
+        .find(|e| e.name == name)
+        .expect("listed");
+    let labels: Vec<&str> = row.features.iter().map(|f| f.label.as_str()).collect();
+    assert_eq!(labels, ["D", "AE"]);
+    assert!(snapshot.exchanges.iter().any(|e| e.name.is_empty()));
+
+    let key = exchange.key();
+    let detail = load_exchange_detail(&profile, &key).await.expect("detail");
+    assert_eq!(detail.summary.kind, "topic");
+    assert_eq!(detail.outgoing.len(), 1);
+    assert_eq!(detail.outgoing[0].destination, queue.name);
+    assert_eq!(detail.outgoing[0].destination_kind, DestinationKind::Queue);
+    assert!(detail.incoming.is_empty());
+
+    let default = ExchangeKey {
+        vhost: "/".into(),
+        name: String::new(),
+    };
+    load_exchange_detail(&profile, &default)
+        .await
+        .expect("default exchange detail");
+    assert!(delete_exchange(&profile, &default).await.is_err());
+
+    delete_exchange(&profile, &key).await.expect("delete");
+    assert!(matches!(
+        load_exchange_detail(&profile, &key).await,
+        Err(CoreError::ExchangeMissing(_))
+    ));
+    delete_queue(&profile, &queue.key()).await.expect("cleanup");
+}

@@ -4,8 +4,8 @@
 //! `rust_i18n` locale, so switching here switches those too where it has them.
 
 use peekmq_core::{
-    ArgumentUnit, BindingInputError, CoreError, FeatureDetail, MAX_GET, MessageInputError,
-    MoveInputError, QueueInputError, QueueType,
+    ArgumentUnit, BindingInputError, CoreError, ExchangeInputError, FeatureDetail, MAX_GET,
+    MessageInputError, MoveInputError, QueueInputError, QueueType,
 };
 use rust_i18n::t;
 
@@ -90,8 +90,26 @@ pub fn error_text(err: &CoreError) -> String {
         CoreError::MoveInProgress(key) => t!("error.move_in_progress", name = key.name).into(),
         CoreError::Amqp(reason) => t!("error.amqp", reason = reason).into(),
         CoreError::NotAStream(kind) => t!("peek.error.not_stream", kind = kind).into(),
+        CoreError::Exchange(err) => exchange_error_text(*err),
+        CoreError::ExchangeExists(key) => {
+            t!("error.exchange_exists", name = key.name, vhost = key.vhost).into()
+        }
+        CoreError::ExchangeMissing(key) => {
+            t!("error.exchange_missing", name = key.name, vhost = key.vhost).into()
+        }
         CoreError::NothingToTap => t!("error.nothing_to_tap").into(),
     }
+}
+
+pub fn exchange_error_text(err: ExchangeInputError) -> String {
+    match err {
+        ExchangeInputError::EmptyName => t!("new_exchange.error.empty_name"),
+        ExchangeInputError::ReservedName => t!("new_exchange.error.reserved"),
+        ExchangeInputError::NoType => t!("new_exchange.error.no_type"),
+        ExchangeInputError::InvalidArguments => t!("binding_form.error.arguments"),
+        ExchangeInputError::BuiltIn => t!("exchange.error.builtin"),
+    }
+    .into()
 }
 
 pub fn message_error_text(err: &MessageInputError) -> String {
@@ -153,6 +171,7 @@ pub fn feature_text(detail: &FeatureDetail) -> String {
         FeatureDetail::Durable => t!("feature.durable").into(),
         FeatureDetail::AutoDelete => t!("feature.auto_delete").into(),
         FeatureDetail::Exclusive => t!("feature.exclusive").into(),
+        FeatureDetail::Internal => t!("feature.internal").into(),
         FeatureDetail::Argument { name, value, unit } => {
             let value = if value.is_empty() && *name == "x-dead-letter-exchange" {
                 t!("common.default_exchange").into()
@@ -194,6 +213,7 @@ fn argument_title(name: &str) -> String {
         "x-delayed-retry-min" => t!("argument.delayed_retry_min"),
         "x-delayed-retry-max" => t!("argument.delayed_retry_max"),
         "x-member-placement-tag" => t!("argument.member_placement_tag"),
+        "alternate-exchange" => t!("argument.alternate_exchange"),
         other => other.into(),
     }
     .into()

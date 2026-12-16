@@ -9,6 +9,7 @@ mod bindings;
 pub mod body;
 mod cluster;
 mod detail;
+mod exchanges;
 mod features;
 mod history;
 mod messages;
@@ -25,7 +26,15 @@ pub use bindings::{
 };
 pub use cluster::ClusterSummary;
 pub use detail::{BindingInfo, ConsumerInfo, QueueDetail, QueueKey, load_queue_detail};
-pub use features::{ArgumentUnit, FeatureDetail, FeatureSource, QueueFeature, queue_features};
+pub use exchanges::{
+    DestinationKind, ExchangeBinding, ExchangeDetail, ExchangeInputError, ExchangeKey,
+    ExchangeSummary, NewExchange, create_exchange, delete_exchange, list_exchange_types,
+    load_exchange_detail,
+};
+pub use features::{
+    ALTERNATE_EXCHANGE, ArgumentUnit, ExchangeFeatureSource, FeatureDetail, FeatureSource,
+    QueueFeature, exchange_features, queue_features,
+};
 pub use history::MetricHistory;
 pub use messages::{
     MAX_GET, MessageInputError, OutgoingMessage, PayloadEncoding, ReadMessage, TRUNCATE_BYTES,
@@ -97,6 +106,12 @@ pub enum CoreError {
     ShovelUnavailable,
     #[error("messages are already being moved out of \"{}\"", .0.name)]
     MoveInProgress(QueueKey),
+    #[error("invalid exchange: {0}")]
+    Exchange(ExchangeInputError),
+    #[error("an exchange named \"{}\" already exists in {}", .0.name, .0.vhost)]
+    ExchangeExists(ExchangeKey),
+    #[error("no exchange named \"{}\" in {}", .0.name, .0.vhost)]
+    ExchangeMissing(ExchangeKey),
     #[error("{0}")]
     Amqp(String),
     /// Only streams can be read without consuming; carries the actual type.
@@ -131,15 +146,17 @@ pub fn api_endpoint(input: &str) -> Result<String, CoreError> {
     }
 }
 
-/// One poll of the broker: cluster-wide numbers and every queue.
+/// One poll of the broker: cluster-wide numbers, every queue and exchange.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Snapshot {
     pub cluster: ClusterSummary,
     /// Sorted by vhost, then name.
     pub queues: Vec<QueueSummary>,
+    /// Sorted by vhost, then name; the default exchange first in its vhost.
+    pub exchanges: Vec<ExchangeSummary>,
 }
 
-/// Reads the cluster overview and every queue (with live rates).
+/// Reads the cluster overview, every queue and every exchange (with live rates).
 pub async fn load_snapshot(profile: &ConnectionProfile) -> Result<Snapshot, CoreError> {
     let endpoint = profile.api_endpoint()?;
     let overview_client = Client::new(
@@ -153,9 +170,11 @@ pub async fn load_snapshot(profile: &ConnectionProfile) -> Result<Snapshot, Core
         .map_err(|e| CoreError::Http(e.to_string()))?;
 
     let queues = queues::fetch(profile).await?;
+    let exchanges = exchanges::fetch(profile).await?;
     Ok(Snapshot {
         cluster: ClusterSummary::from(&overview),
         queues,
+        exchanges,
     })
 }
 

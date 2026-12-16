@@ -23,7 +23,7 @@ use rust_i18n::t;
 use super::binding_form::BindingForm;
 use super::message_view::{MessageView, message_card};
 use super::move_form::MoveForm;
-use super::publish_form::PublishForm;
+use super::publish_form::{PublishForm, PublishTarget};
 use super::{DetailState, FormDone, MessagesState, PeekFrom, PeekMq};
 use crate::i18n::message_error_text;
 use crate::{error_text, runtime};
@@ -31,7 +31,7 @@ use crate::{error_text, runtime};
 impl PeekMq {
     /// Opens `form` in a dialog; when it reports done, closes the dialog,
     /// shows the outcome and refreshes the data.
-    fn open_form<F: Render + EventEmitter<FormDone>>(
+    pub(super) fn open_form<F: Render + EventEmitter<FormDone>>(
         &mut self,
         title: String,
         width: f32,
@@ -61,7 +61,8 @@ impl PeekMq {
         let (Some(profile), Some(key)) = (self.profile.clone(), self.selected.clone()) else {
             return;
         };
-        let form = cx.new(|cx| PublishForm::new(profile, &key, window, cx));
+        let form =
+            cx.new(|cx| PublishForm::new(profile, PublishTarget::Queue(key.clone()), window, cx));
         let title = t!("publish.title", name = key.name).to_string();
         self.open_form(title, 560., form, window, cx);
     }

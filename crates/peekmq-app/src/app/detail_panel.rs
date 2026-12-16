@@ -16,7 +16,7 @@ use super::{DetailState, DetailTab, PeekMq};
 use crate::format;
 use rust_i18n::t;
 
-const PANEL_WIDTH: f32 = 440.;
+pub(super) const PANEL_WIDTH: f32 = 440.;
 
 impl PeekMq {
     pub(super) fn render_detail_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -180,7 +180,7 @@ impl PeekMq {
     }
 }
 
-fn message(text: &str, cx: &App) -> AnyElement {
+pub(super) fn message(text: &str, cx: &App) -> AnyElement {
     div()
         .p_4()
         .text_sm()
@@ -189,7 +189,7 @@ fn message(text: &str, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn section_title(title: &str, cx: &App) -> impl IntoElement {
+pub(super) fn section_title(title: &str, cx: &App) -> impl IntoElement {
     div()
         .pt_2()
         .text_xs()
@@ -199,7 +199,7 @@ fn section_title(title: &str, cx: &App) -> impl IntoElement {
 }
 
 /// A bordered list of label / value rows.
-fn rows(items: Vec<(String, AnyElement)>, cx: &App) -> impl IntoElement {
+pub(super) fn rows(items: Vec<(String, AnyElement)>, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     v_flex()
         .rounded_md()
@@ -223,11 +223,11 @@ fn rows(items: Vec<(String, AnyElement)>, cx: &App) -> impl IntoElement {
         }))
 }
 
-fn text(value: impl Into<SharedString>) -> AnyElement {
+pub(super) fn text(value: impl Into<SharedString>) -> AnyElement {
     div().child(value.into()).into_any_element()
 }
 
-fn stat(label: &str, value: String, cx: &App) -> impl IntoElement {
+pub(super) fn stat(label: &str, value: String, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     v_flex()
         .flex_1()

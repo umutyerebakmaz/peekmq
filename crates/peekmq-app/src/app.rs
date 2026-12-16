@@ -2,10 +2,12 @@
 
 mod binding_form;
 mod detail_panel;
+mod exchanges;
 mod form;
 mod message_view;
 mod messages;
 mod move_form;
+mod new_exchange;
 mod new_queue;
 mod publish_form;
 mod queue_actions;
@@ -27,10 +29,12 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use peekmq_core::{ConnectionProfile, CoreError, QueueDetail, QueueKey, Snapshot};
+use peekmq_core::{ConnectionProfile, CoreError, ExchangeKey, QueueDetail, QueueKey, Snapshot};
 
+use exchanges::ExchangeDetailState;
 use message_view::MessageView;
 
+use crate::exchange_table::ExchangeTable;
 use crate::i18n::Language;
 use crate::metrics::{self, Histories};
 use crate::queue_table::QueueTable;
@@ -94,7 +98,7 @@ impl Page {
     }
 
     fn available(self) -> bool {
-        !matches!(self, Self::Exchanges | Self::Connections | Self::Channels)
+        !matches!(self, Self::Connections | Self::Channels)
     }
 }
 
@@ -176,6 +180,7 @@ pub struct PeekMq {
     password: Entity<InputState>,
     search: Entity<InputState>,
     table: Entity<TableState<QueueTable>>,
+    exchange_table: Entity<TableState<ExchangeTable>>,
     page: Page,
     settings: Settings,
     link: Link,
@@ -187,6 +192,9 @@ pub struct PeekMq {
     selected: Option<QueueKey>,
     detail: DetailState,
     detail_tab: DetailTab,
+    selected_exchange: Option<ExchangeKey>,
+    exchange_detail: ExchangeDetailState,
+    _exchange_load: Option<Task<()>>,
     messages: MessagesState,
     /// How many messages "Get messages" reads.
     get_count: Entity<InputState>,
@@ -221,6 +229,7 @@ impl PeekMq {
         });
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(t!("search.placeholder")));
         let table = cx.new(|cx| TableState::new(QueueTable::default(), window, cx));
+        let exchange_table = cx.new(|cx| TableState::new(ExchangeTable::default(), window, cx));
         let get_count = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value("5")
@@ -237,11 +246,19 @@ impl PeekMq {
             if matches!(event, InputEvent::Change) {
                 let query = input.read(cx).value().to_string();
                 this.table.update(cx, |table, cx| {
+                    table.delegate_mut().set_query(query.clone());
+                    table.refresh(cx);
+                    cx.notify();
+                });
+                this.exchange_table.update(cx, |table, cx| {
                     table.delegate_mut().set_query(query);
                     table.refresh(cx);
                     cx.notify();
                 });
-                this.page = Page::Queues;
+                // Search filters the list on screen; elsewhere it shows queues.
+                if this.page != Page::Exchanges {
+                    this.page = Page::Queues;
+                }
                 cx.notify();
             }
         });
@@ -255,12 +272,21 @@ impl PeekMq {
             }
         });
 
+        let exchange_events = cx.subscribe(&exchange_table, |this, table, event, cx| {
+            if let TableEvent::SelectRow(row) = event
+                && let Some(key) = table.read(cx).delegate().key_at(*row)
+            {
+                this.select_exchange(key, cx);
+            }
+        });
+
         Self {
             url,
             username,
             password,
             search,
             table,
+            exchange_table,
             page: Page::Queues,
             settings: Settings::default(),
             link: Link::Disconnected,
@@ -272,6 +298,9 @@ impl PeekMq {
             selected: None,
             detail: DetailState::Loading,
             detail_tab: DetailTab::Overview,
+            selected_exchange: None,
+            exchange_detail: ExchangeDetailState::Loading,
+            _exchange_load: None,
             messages: MessagesState::Idle,
             get_count,
             peek_from: PeekFrom::First,
@@ -280,7 +309,7 @@ impl PeekMq {
             _poll: None,
             _detail_load: None,
             _form_events: None,
-            _subscriptions: vec![search_events, table_events],
+            _subscriptions: vec![search_events, table_events, exchange_events],
         }
     }
 
@@ -360,8 +389,14 @@ impl PeekMq {
         self._detail_load = None;
         self.messages = MessagesState::Idle;
         self._messages_load = None;
+        self.selected_exchange = None;
+        self._exchange_load = None;
         self.link = Link::Disconnected;
         self.table.update(cx, |table, cx| {
+            table.delegate_mut().clear();
+            table.refresh(cx);
+        });
+        self.exchange_table.update(cx, |table, cx| {
             table.delegate_mut().clear();
             table.refresh(cx);
         });
@@ -429,6 +464,7 @@ impl PeekMq {
                         self.detail = DetailState::Missing;
                     }
                 }
+                self.apply_exchanges(snapshot.exchanges.clone(), cx);
                 self.snapshot = Some(snapshot);
                 self.link = Link::Live;
             }
@@ -459,6 +495,8 @@ impl PeekMq {
             input.set_placeholder(t!("connect.password"), window, cx)
         });
         self.table.update(cx, |table, cx| table.refresh(cx));
+        self.exchange_table
+            .update(cx, |table, cx| table.refresh(cx));
         cx.refresh_windows();
     }
 
@@ -927,21 +965,26 @@ impl Render for PeekMq {
             Page::Queues => self.render_queues(cx),
             Page::Settings => self.render_settings(cx).into_any_element(),
             Page::About => self.render_about(cx).into_any_element(),
-            Page::Exchanges | Page::Connections | Page::Channels => div().into_any_element(),
+            Page::Exchanges => self.render_exchanges(cx),
+            Page::Connections | Page::Channels => div().into_any_element(),
         };
 
         v_flex()
             .id("peekmq")
             .key_context("PeekMq")
             .on_action(cx.listener(|this, _: &CloseDetail, _, cx| {
-                if this.selected.is_some() {
+                if this.page == Page::Exchanges && this.selected_exchange.is_some() {
+                    this.close_exchange_detail(cx);
+                } else if this.page == Page::Queues && this.selected.is_some() {
                     this.close_detail(cx);
                 } else {
                     cx.propagate();
                 }
             }))
             .on_action(cx.listener(|this, _: &FocusSearch, window, cx| {
-                this.page = Page::Queues;
+                if this.page != Page::Exchanges {
+                    this.page = Page::Queues;
+                }
                 this.search.update(cx, |input, cx| {
                     input.focus(window, cx);
                     input.select_all(window, cx);
