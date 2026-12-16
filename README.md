@@ -44,6 +44,9 @@ Run the tests:
 cargo test --workspace
 ```
 
+Before a release, walk through the [manual test checklist](docs/manual-test-checklist.md):
+every screen and action, in all four interface languages.
+
 ### A local RabbitMQ to try it against
 
 ```sh
