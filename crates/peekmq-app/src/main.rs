@@ -2,6 +2,7 @@
 
 mod app;
 mod format;
+mod i18n;
 mod metrics;
 mod queue_table;
 mod settings;
@@ -10,6 +11,10 @@ use std::sync::OnceLock;
 
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
+
+pub use i18n::error_text;
+
+rust_i18n::i18n!("locales", fallback = "en");
 
 /// Broker I/O runs on tokio; GPUI has its own executor and awaits the handles.
 pub fn runtime() -> &'static tokio::runtime::Runtime {

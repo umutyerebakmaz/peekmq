@@ -14,3 +14,5 @@ path = "src/main.rs"
 peekmq-core.workspace = true
 gpui-kit.workspace = true
 tokio.workspace = true
+rust-i18n.workspace = true
+sys-locale.workspace = true

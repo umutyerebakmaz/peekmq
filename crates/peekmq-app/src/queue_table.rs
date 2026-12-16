@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use crate::i18n::feature_text;
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
     button::{Button, ButtonVariants as _},
@@ -13,6 +14,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{QueueHealth, QueueKey, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
+use rust_i18n::t;
 
 use crate::format;
 
@@ -54,18 +56,18 @@ enum Tint {
 impl Col {
     fn column(self) -> Column {
         let (key, title, width) = match self {
-            Col::Name => ("name", "Queue", 300.),
-            Col::Kind => ("type", "Type", 80.),
-            Col::Features => ("features", "Features", 170.),
-            Col::State => ("state", "State", 100.),
-            Col::Messages => ("messages", "Messages", 100.),
-            Col::Ready => ("ready", "Ready", 90.),
-            Col::Unacked => ("unacked", "Unacked", 90.),
-            Col::InRate => ("in", "In/s", 80.),
-            Col::OutRate => ("out", "Out/s", 80.),
-            Col::Consumers => ("consumers", "Consumers", 100.),
+            Col::Name => ("name", t!("column.queue"), 300.),
+            Col::Kind => ("type", t!("column.type"), 80.),
+            Col::Features => ("features", t!("column.features"), 170.),
+            Col::State => ("state", t!("column.state"), 100.),
+            Col::Messages => ("messages", t!("column.messages"), 110.),
+            Col::Ready => ("ready", t!("column.ready"), 90.),
+            Col::Unacked => ("unacked", t!("column.unacked"), 105.),
+            Col::InRate => ("in", t!("column.in_rate"), 80.),
+            Col::OutRate => ("out", t!("column.out_rate"), 80.),
+            Col::Consumers => ("consumers", t!("column.consumers"), 120.),
         };
-        let column = Column::new(key, title).width(px(width));
+        let column = Column::new(key, title.to_string()).width(px(width));
         let column = if self == Col::Features {
             column
         } else {
@@ -296,7 +298,9 @@ impl TableDelegate for QueueTable {
     fn cell_label(&self, row: usize, col: usize, _: &App) -> Option<SharedString> {
         match self.rows.get(row)? {
             Row::Group { vhost, totals } => match COLUMNS[col] {
-                Col::Name => Some(format!("{vhost}, {} queues", totals.queues).into()),
+                Col::Name => {
+                    Some(t!("table.group_label", vhost = vhost, count = totals.queues).into())
+                }
                 c => c.total(totals).map(Into::into),
             },
             Row::Queue(q) => Some(COLUMNS[col].text(q)),
@@ -352,7 +356,7 @@ impl TableDelegate for QueueTable {
                     .gap_1()
                     .overflow_hidden()
                     .children(q.features.iter().enumerate().map(|(ix, feature)| {
-                        let detail: SharedString = feature.detail.clone().into();
+                        let detail: SharedString = feature_text(&feature.detail).into();
                         div()
                             .id(("feature", row * 16 + ix))
                             .tooltip(move |window, cx| {
@@ -401,14 +405,14 @@ impl TableDelegate for QueueTable {
         cx: &mut Context<TableState<Self>>,
     ) -> impl IntoElement {
         let message = if self.queues.is_empty() {
-            "This broker has no queues."
+            t!("table.no_queues")
         } else {
-            "No queue matches the search."
+            t!("table.no_match")
         };
         h_flex()
             .size_full()
             .justify_center()
             .text_color(cx.theme().muted_foreground)
-            .child(message)
+            .child(message.to_string())
     }
 }

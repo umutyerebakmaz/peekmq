@@ -5,6 +5,7 @@ use gpui_kit::*;
 use peekmq_core::{ClusterSummary, MetricHistory};
 
 use crate::format;
+use rust_i18n::t;
 
 /// Seconds of history each card shows.
 pub const WINDOW_SECS: f64 = 60.0;
@@ -27,21 +28,22 @@ impl Metric {
         Self::Consumers,
     ];
 
-    fn title(self) -> &'static str {
+    fn title(self) -> String {
         match self {
-            Self::Publish => "Publish",
-            Self::Deliver => "Deliver",
-            Self::Ready => "Ready",
-            Self::Unacked => "Unacked",
-            Self::Consumers => "Consumers",
+            Self::Publish => t!("metric.publish"),
+            Self::Deliver => t!("metric.deliver"),
+            Self::Ready => t!("metric.ready"),
+            Self::Unacked => t!("metric.unacked"),
+            Self::Consumers => t!("metric.consumers"),
         }
+        .into()
     }
 
-    fn unit(self) -> &'static str {
+    fn unit(self) -> String {
         match self {
-            Self::Publish | Self::Deliver => "msg/s",
-            Self::Ready | Self::Unacked => "messages",
-            Self::Consumers => "",
+            Self::Publish | Self::Deliver => t!("metric.unit_rate").into(),
+            Self::Ready | Self::Unacked => t!("metric.unit_messages").into(),
+            Self::Consumers => String::new(),
         }
     }
 
@@ -136,7 +138,7 @@ fn card(ix: usize, metric: Metric, history: &MetricHistory, cx: &App) -> impl In
                         .child(div().size(px(7.)).rounded_full().bg(color))
                         .child(metric.title()),
                 )
-                .child(format!("peak {}", metric.display(peak))),
+                .child(t!("metric.peak", value = metric.display(peak))),
         )
         .child(
             div().text_2xl().font_weight(FontWeight::SEMIBOLD).child(

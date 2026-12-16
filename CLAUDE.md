@@ -55,6 +55,13 @@ The toolchain is pinned in `rust-toolchain.toml` (1.100): gpui 0.3 uses
 - Destructive actions (purge, delete, move, republish) always show what will
   happen and ask for confirmation.
 - Credentials never go to logs or error messages.
+- **Every UI string is translated** into English, German, Russian and
+  Simplified Chinese (`en`, `de`, `ru`, `zh-CN`). Strings live in
+  `crates/peekmq-app/locales/app.yml` and are read with `rust_i18n::t!`;
+  a test fails when a key misses a language or a placeholder. Core returns
+  typed errors and data (no user-facing English); the app words them.
+  Broker reasons are shown as the broker wrote them. Avoid sentences that
+  need plural forms ("Messages: 3", not "3 messages").
 
 ## Git and GitHub
 

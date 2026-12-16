@@ -13,7 +13,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{ConnectionProfile, NewQueue, QueueKey, QueueType};
 
-use crate::runtime;
+use crate::i18n::{input_error_text, queue_type_name};
+use crate::{error_text, runtime};
+use rust_i18n::t;
 
 /// Emitted once the queue exists, so the main view can refresh and select it.
 pub struct QueueCreated(pub QueueKey);
@@ -56,19 +58,24 @@ impl NewQueueForm {
         } else {
             vhosts[0].clone()
         };
-        let name = cx.new(|cx| InputState::new(window, cx).placeholder("e.g. orders.created"));
+        let name =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t!("new_queue.name_placeholder")));
         let ttl = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("milliseconds")
+                .placeholder(t!("new_queue.ms_placeholder"))
                 .validate(digits_only)
         });
         let max_length = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("messages")
+                .placeholder(t!("new_queue.messages_placeholder"))
                 .validate(digits_only)
         });
-        let dlx = cx.new(|cx| InputState::new(window, cx).placeholder("exchange name"));
-        let dlk = cx.new(|cx| InputState::new(window, cx).placeholder("routing key"));
+        let dlx = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(t!("new_queue.exchange_placeholder"))
+        });
+        let dlk = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(t!("new_queue.routing_key_placeholder"))
+        });
         name.update(cx, |input, cx| input.focus(window, cx));
         Self {
             profile,
@@ -117,8 +124,8 @@ impl NewQueueForm {
 
     fn submit(&mut self, cx: &mut Context<Self>) {
         let queue = self.collect(cx);
-        if let Err(message) = queue.validate() {
-            self.error = Some(message);
+        if let Err(err) = queue.validate() {
+            self.error = Some(input_error_text(err));
             cx.notify();
             return;
         }
@@ -136,8 +143,8 @@ impl NewQueueForm {
                 this.saving = false;
                 match result {
                     Ok(Ok(())) => cx.emit(QueueCreated(queue.key())),
-                    Ok(Err(err)) => this.error = Some(err.to_string()),
-                    Err(join) => this.error = Some(format!("background task failed: {join}")),
+                    Ok(Err(err)) => this.error = Some(error_text(&err)),
+                    Err(join) => this.error = Some(t!("error.task", reason = join).into()),
                 }
                 cx.notify();
             });
@@ -146,8 +153,8 @@ impl NewQueueForm {
 }
 
 fn field(
-    label: &'static str,
-    hint: Option<&'static str>,
+    label: impl Into<SharedString>,
+    hint: Option<SharedString>,
     input: impl IntoElement,
     cx: &App,
 ) -> Div {
@@ -157,7 +164,7 @@ fn field(
             h_flex()
                 .gap_2()
                 .text_sm()
-                .child(label)
+                .child(label.into())
                 .children(hint.map(|h| {
                     div()
                         .text_xs()
@@ -191,7 +198,7 @@ impl Render for NewQueueForm {
             .gap_1()
             .children(QueueType::ALL.into_iter().map(|t| {
                 Button::new(t.as_str())
-                    .label(t.as_str())
+                    .label(queue_type_name(t))
                     .xsmall()
                     .outline()
                     .selected(t == kind)
@@ -200,20 +207,23 @@ impl Render for NewQueueForm {
 
         v_flex()
             .gap_3()
-            .child(field("Virtual host", None, vhost_buttons, cx))
+            .child(field(t!("new_queue.vhost"), None, vhost_buttons, cx))
             .child(field(
-                "Name",
+                t!("new_queue.name"),
                 None,
-                Input::new(&self.name).aria_label("Queue name"),
+                Input::new(&self.name).aria_label(t!("new_queue.name")),
                 cx,
             ))
             .child(field(
-                "Type",
-                Some(match kind {
-                    QueueType::Classic => "single node, optional durability",
-                    QueueType::Quorum => "replicated, always durable",
-                    QueueType::Stream => "append-only log, always durable",
-                }),
+                t!("new_queue.type"),
+                Some(
+                    match kind {
+                        QueueType::Classic => t!("new_queue.hint.classic"),
+                        QueueType::Quorum => t!("new_queue.hint.quorum"),
+                        QueueType::Stream => t!("new_queue.hint.stream"),
+                    }
+                    .into(),
+                ),
                 type_buttons,
                 cx,
             ))
@@ -222,7 +232,7 @@ impl Render for NewQueueForm {
                     .gap_4()
                     .child(
                         Checkbox::new("durable")
-                            .label("Durable")
+                            .label(t!("new_queue.durable").to_string())
                             .checked(self.durable)
                             .disabled(kind.requires_durable())
                             .on_click(cx.listener(|this, checked: &bool, _, cx| {
@@ -232,7 +242,7 @@ impl Render for NewQueueForm {
                     )
                     .child(
                         Checkbox::new("auto-delete")
-                            .label("Auto-delete")
+                            .label(t!("new_queue.auto_delete").to_string())
                             .checked(self.auto_delete)
                             .disabled(kind.requires_durable())
                             .on_click(cx.listener(|this, checked: &bool, _, cx| {
@@ -246,13 +256,18 @@ impl Render for NewQueueForm {
                     h_flex()
                         .gap_3()
                         .child(
-                            field("Message TTL", Some("optional"), Input::new(&self.ttl), cx)
-                                .flex_1(),
+                            field(
+                                t!("new_queue.ttl"),
+                                Some(t!("common.optional").into()),
+                                Input::new(&self.ttl),
+                                cx,
+                            )
+                            .flex_1(),
                         )
                         .child(
                             field(
-                                "Max length",
-                                Some("optional"),
+                                t!("new_queue.max_length"),
+                                Some(t!("common.optional").into()),
                                 Input::new(&self.max_length),
                                 cx,
                             )
@@ -264,8 +279,8 @@ impl Render for NewQueueForm {
                         .gap_3()
                         .child(
                             field(
-                                "Dead letter exchange",
-                                Some("optional"),
+                                t!("new_queue.dlx"),
+                                Some(t!("common.optional").into()),
                                 Input::new(&self.dlx),
                                 cx,
                             )
@@ -273,8 +288,8 @@ impl Render for NewQueueForm {
                         )
                         .child(
                             field(
-                                "Dead letter key",
-                                Some("optional"),
+                                t!("new_queue.dlk"),
+                                Some(t!("common.optional").into()),
                                 Input::new(&self.dlk),
                                 cx,
                             )
@@ -294,14 +309,14 @@ impl Render for NewQueueForm {
                     .justify_end()
                     .child(
                         Button::new("cancel")
-                            .label("Cancel")
+                            .label(t!("common.cancel"))
                             .small()
                             .outline()
                             .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(
                         Button::new("create")
-                            .label("Create queue")
+                            .label(t!("new_queue.create"))
                             .small()
                             .primary()
                             .loading(self.saving)
