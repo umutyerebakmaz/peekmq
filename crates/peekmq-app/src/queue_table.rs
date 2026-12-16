@@ -121,7 +121,7 @@ impl Col {
             Col::Features => q
                 .features
                 .iter()
-                .map(|f| f.label())
+                .map(|f| f.label.as_str())
                 .collect::<Vec<_>>()
                 .join(" ")
                 .into(),
@@ -339,7 +339,7 @@ impl TableDelegate for QueueTable {
                             .tooltip(move |window, cx| {
                                 Tooltip::new(detail.clone()).build(window, cx)
                             })
-                            .child(Tag::secondary().xsmall().child(feature.label()))
+                            .child(Tag::secondary().xsmall().child(feature.label.clone()))
                     }))
                     .into_any_element(),
                 Col::State => {

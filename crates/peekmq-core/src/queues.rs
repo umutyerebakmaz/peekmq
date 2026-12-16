@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::features::{QueueFeature, queue_features};
+use crate::features::{FeatureSource, QueueFeature, queue_features};
 use crate::{ConnectionProfile, CoreError};
 
 /// One row of the queue list.
@@ -154,6 +154,9 @@ struct ApiQueue {
     auto_delete: bool,
     exclusive: bool,
     arguments: Map<String, Value>,
+    /// `null` when no policy applies.
+    policy: Option<String>,
+    operator_policy: Option<String>,
     message_stats: ApiMessageStats,
 }
 
@@ -172,7 +175,14 @@ struct ApiRate {
 
 impl From<ApiQueue> for QueueSummary {
     fn from(q: ApiQueue) -> Self {
-        let features = queue_features(q.durable, q.auto_delete, q.exclusive, &q.arguments);
+        let features = queue_features(FeatureSource {
+            durable: q.durable,
+            auto_delete: q.auto_delete,
+            exclusive: q.exclusive,
+            arguments: Some(&q.arguments),
+            policy: q.policy.as_deref(),
+            operator_policy: q.operator_policy.as_deref(),
+        });
         Self {
             features,
             vhost: q.vhost,
@@ -194,6 +204,7 @@ impl From<ApiQueue> for QueueSummary {
 /// brokers with thousands of queues.
 const QUEUE_COLUMNS: &str = "name,vhost,type,state,node,messages,messages_ready,\
 messages_unacknowledged,consumers,durable,auto_delete,exclusive,arguments,\
+policy,operator_policy,\
 message_stats.publish_details.rate,\
 message_stats.deliver_get_details.rate";
 
@@ -277,8 +288,8 @@ mod tests {
         assert_eq!((orders.messages, orders.ready, orders.unacked), (10, 7, 3));
         assert_eq!((orders.publish_rate, orders.deliver_rate), (4.5, 3.0));
         assert_eq!(orders.kind, "quorum");
-        let labels: Vec<&str> = orders.features.iter().map(|f| f.label()).collect();
-        assert_eq!(labels, ["D", "DLX"]);
+        let labels: Vec<&str> = orders.features.iter().map(|f| f.label.as_str()).collect();
+        assert_eq!(labels, ["D", "DLX", "Args"]);
         assert!(rows[0].features.is_empty());
     }
 

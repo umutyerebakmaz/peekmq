@@ -9,7 +9,7 @@ mod history;
 mod queues;
 
 pub use cluster::ClusterSummary;
-pub use features::{FeatureKind, QueueFeature, queue_features};
+pub use features::{FeatureSource, QueueFeature, queue_features};
 pub use history::MetricHistory;
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
 

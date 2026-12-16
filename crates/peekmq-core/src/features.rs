@@ -1,110 +1,93 @@
-//! Short feature tags for a queue (`D`, `TTL`, `DLX`, …), derived from its
-//! flags and `x-` arguments, in the order the Management UI uses.
+//! Short feature badges for a queue (`D`, `TTL`, `DLX`, `Args`, …), derived
+//! from its flags, `x-` arguments and policies. The set, the abbreviations and
+//! the order follow the RabbitMQ Management UI, so both read the same.
 
 use serde_json::{Map, Value};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FeatureKind {
-    Durable,
-    AutoDelete,
-    Exclusive,
-    MessageTtl,
-    Expires,
-    MaxLength,
-    MaxLengthBytes,
-    DeadLetterExchange,
-    DeadLetterRoutingKey,
-    MaxPriority,
-    SingleActiveConsumer,
-    /// Any other argument, grouped into one tag.
-    OtherArgs,
-}
-
-impl FeatureKind {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Durable => "D",
-            Self::AutoDelete => "AD",
-            Self::Exclusive => "Excl",
-            Self::MessageTtl => "TTL",
-            Self::Expires => "Exp",
-            Self::MaxLength => "Lim",
-            Self::MaxLengthBytes => "Lim B",
-            Self::DeadLetterExchange => "DLX",
-            Self::DeadLetterRoutingKey => "DLK",
-            Self::MaxPriority => "Pri",
-            Self::SingleActiveConsumer => "SAC",
-            Self::OtherArgs => "Args",
-        }
-    }
-
-    fn title(self) -> &'static str {
-        match self {
-            Self::Durable => "Durable",
-            Self::AutoDelete => "Auto-delete",
-            Self::Exclusive => "Exclusive",
-            Self::MessageTtl => "Message TTL",
-            Self::Expires => "Queue expires",
-            Self::MaxLength => "Max length",
-            Self::MaxLengthBytes => "Max length bytes",
-            Self::DeadLetterExchange => "Dead letter exchange",
-            Self::DeadLetterRoutingKey => "Dead letter routing key",
-            Self::MaxPriority => "Max priority",
-            Self::SingleActiveConsumer => "Single active consumer",
-            Self::OtherArgs => "Other arguments",
-        }
-    }
-
-    /// The argument that turns this feature on, for the ones that have one.
-    fn argument(self) -> Option<&'static str> {
-        Some(match self {
-            Self::MessageTtl => "x-message-ttl",
-            Self::Expires => "x-expires",
-            Self::MaxLength => "x-max-length",
-            Self::MaxLengthBytes => "x-max-length-bytes",
-            Self::DeadLetterExchange => "x-dead-letter-exchange",
-            Self::DeadLetterRoutingKey => "x-dead-letter-routing-key",
-            Self::MaxPriority => "x-max-priority",
-            Self::SingleActiveConsumer => "x-single-active-consumer",
-            _ => return None,
-        })
-    }
-}
-
-/// Argument-backed kinds, in display order.
-const ARGUMENT_KINDS: [FeatureKind; 8] = [
-    FeatureKind::MessageTtl,
-    FeatureKind::Expires,
-    FeatureKind::MaxLength,
-    FeatureKind::MaxLengthBytes,
-    FeatureKind::DeadLetterExchange,
-    FeatureKind::DeadLetterRoutingKey,
-    FeatureKind::MaxPriority,
-    FeatureKind::SingleActiveConsumer,
-];
-
-/// Arguments that never get a tag: the type already has its own column.
-const SILENT_ARGUMENTS: [&str; 1] = ["x-queue-type"];
-
-/// One tag, with a longer explanation for its tooltip.
+/// One badge, with a longer explanation for its tooltip.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueueFeature {
-    pub kind: FeatureKind,
-    /// e.g. `Message TTL: 60000 ms`, `Dead letter exchange: dlx`.
+    pub label: String,
+    /// e.g. `Message TTL (x-message-ttl): 60000 ms`.
     pub detail: String,
 }
 
 impl QueueFeature {
-    pub fn label(&self) -> &'static str {
-        self.kind.label()
-    }
-
-    fn flag(kind: FeatureKind) -> Self {
+    fn new(label: impl Into<String>, detail: impl Into<String>) -> Self {
         Self {
-            kind,
-            detail: kind.title().to_string(),
+            label: label.into(),
+            detail: detail.into(),
         }
     }
+}
+
+/// An argument the Management UI gives its own badge.
+struct KnownArgument {
+    name: &'static str,
+    label: &'static str,
+    title: &'static str,
+    unit: &'static str,
+}
+
+const fn known(
+    name: &'static str,
+    label: &'static str,
+    title: &'static str,
+    unit: &'static str,
+) -> KnownArgument {
+    KnownArgument {
+        name,
+        label,
+        title,
+        unit,
+    }
+}
+
+/// In display order. Arguments not listed here go into the `Args` badge.
+const KNOWN_ARGUMENTS: [KnownArgument; 17] = [
+    known("x-message-ttl", "TTL", "Message TTL", " ms"),
+    known("x-expires", "Exp", "Queue expires", " ms"),
+    known("x-max-length", "Lim", "Max length", " messages"),
+    known("x-max-length-bytes", "Lim B", "Max length", " bytes"),
+    known("x-delivery-limit", "DlL", "Delivery limit", ""),
+    known("x-overflow", "Ovfl", "Overflow behaviour", ""),
+    known("x-dead-letter-exchange", "DLX", "Dead letter exchange", ""),
+    known(
+        "x-dead-letter-routing-key",
+        "DLK",
+        "Dead letter routing key",
+        "",
+    ),
+    known("x-queue-master-locator", "ML", "Master locator", ""),
+    known("x-queue-leader-locator", "LL", "Leader locator", ""),
+    known("x-max-priority", "Pri", "Max priority", ""),
+    known(
+        "x-single-active-consumer",
+        "SAC",
+        "Single active consumer",
+        "",
+    ),
+    known(
+        "x-consumer-disconnected-timeout",
+        "CDT",
+        "Consumer disconnected timeout",
+        " ms",
+    ),
+    known("x-delayed-retry-type", "DRT", "Delayed retry type", ""),
+    known("x-delayed-retry-min", "DRm", "Delayed retry min", " ms"),
+    known("x-delayed-retry-max", "DRM", "Delayed retry max", " ms"),
+    known("x-member-placement-tag", "MPT", "Member placement tag", ""),
+];
+
+/// Queue fields the badges are built from.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct FeatureSource<'a> {
+    pub durable: bool,
+    pub auto_delete: bool,
+    pub exclusive: bool,
+    pub arguments: Option<&'a Map<String, Value>>,
+    pub policy: Option<&'a str>,
+    pub operator_policy: Option<&'a str>,
 }
 
 fn show(value: &Value) -> String {
@@ -115,58 +98,50 @@ fn show(value: &Value) -> String {
     }
 }
 
-fn unit(kind: FeatureKind) -> &'static str {
-    match kind {
-        FeatureKind::MessageTtl | FeatureKind::Expires => " ms",
-        FeatureKind::MaxLengthBytes => " bytes",
-        _ => "",
-    }
-}
-
-/// Builds the tags for a queue from its flags and arguments.
-pub fn queue_features(
-    durable: bool,
-    auto_delete: bool,
-    exclusive: bool,
-    arguments: &Map<String, Value>,
-) -> Vec<QueueFeature> {
+/// Builds the badges in Management UI order: flags, known arguments,
+/// `Args` for the rest, then policy and operator policy.
+pub fn queue_features(source: FeatureSource<'_>) -> Vec<QueueFeature> {
     let mut features = Vec::new();
-    for (on, kind) in [
-        (durable, FeatureKind::Durable),
-        (auto_delete, FeatureKind::AutoDelete),
-        (exclusive, FeatureKind::Exclusive),
-    ] {
-        if on {
-            features.push(QueueFeature::flag(kind));
-        }
+    if source.durable {
+        features.push(QueueFeature::new("D", "Durable"));
+    }
+    if source.auto_delete {
+        features.push(QueueFeature::new("AD", "Auto-delete"));
+    }
+    if source.exclusive {
+        features.push(QueueFeature::new("Excl", "Exclusive"));
     }
 
-    for kind in ARGUMENT_KINDS {
-        let name = kind.argument().expect("argument kinds have an argument");
-        if let Some(value) = arguments.get(name) {
-            features.push(QueueFeature {
-                kind,
-                detail: format!("{}: {}{}", kind.title(), show(value), unit(kind)),
-            });
+    let empty = Map::new();
+    let arguments = source.arguments.unwrap_or(&empty);
+    for arg in &KNOWN_ARGUMENTS {
+        match arguments.get(arg.name) {
+            // `false` is how a boolean argument such as SAC says "off".
+            None | Some(Value::Bool(false)) => {}
+            Some(value) => features.push(QueueFeature::new(
+                arg.label,
+                format!("{} ({}): {}{}", arg.title, arg.name, show(value), arg.unit),
+            )),
         }
     }
 
     let mut others: Vec<String> = arguments
         .iter()
-        .filter(|(name, _)| {
-            !SILENT_ARGUMENTS.contains(&name.as_str())
-                && !ARGUMENT_KINDS
-                    .iter()
-                    .any(|k| k.argument() == Some(name.as_str()))
-        })
-        .map(|(name, value)| format!("{name} = {}", show(value)))
+        .filter(|(name, _)| !KNOWN_ARGUMENTS.iter().any(|k| k.name == name.as_str()))
+        .map(|(name, value)| format!("{name}: {}", show(value)))
         .collect();
     if !others.is_empty() {
         others.sort();
-        features.push(QueueFeature {
-            kind: FeatureKind::OtherArgs,
-            detail: others.join("\n"),
-        });
+        features.push(QueueFeature::new("Args", others.join("\n")));
+    }
+
+    for (policy, kind) in [
+        (source.policy, "Policy"),
+        (source.operator_policy, "Operator policy"),
+    ] {
+        if let Some(name) = policy.filter(|p| !p.is_empty()) {
+            features.push(QueueFeature::new(name, format!("{kind}: {name}")));
+        }
     }
     features
 }
@@ -181,52 +156,101 @@ mod tests {
     }
 
     fn labels(features: &[QueueFeature]) -> Vec<&str> {
-        features.iter().map(QueueFeature::label).collect()
+        features.iter().map(|f| f.label.as_str()).collect()
     }
 
     #[test]
-    fn flags_and_known_arguments_in_order() {
-        let f = queue_features(
-            true,
-            false,
-            true,
-            &args(json!({
-                "x-max-priority": 10,
-                "x-dead-letter-exchange": "dlx",
-                "x-message-ttl": 60000,
-                "x-queue-type": "classic"
-            })),
+    fn flags_known_arguments_args_and_policy_in_order() {
+        let arguments = args(json!({
+            "x-max-priority": 10,
+            "x-dead-letter-exchange": "dlx",
+            "x-message-ttl": 60000,
+            "x-queue-type": "classic"
+        }));
+        let f = queue_features(FeatureSource {
+            durable: true,
+            exclusive: true,
+            arguments: Some(&arguments),
+            policy: Some("ha-all"),
+            ..Default::default()
+        });
+        assert_eq!(
+            labels(&f),
+            ["D", "Excl", "TTL", "DLX", "Pri", "Args", "ha-all"]
         );
-        assert_eq!(labels(&f), ["D", "Excl", "TTL", "DLX", "Pri"]);
-        assert_eq!(f[2].detail, "Message TTL: 60000 ms");
-        assert_eq!(f[3].detail, "Dead letter exchange: dlx");
+        assert_eq!(f[2].detail, "Message TTL (x-message-ttl): 60000 ms");
+        assert_eq!(
+            f[3].detail,
+            "Dead letter exchange (x-dead-letter-exchange): dlx"
+        );
+        // x-queue-type is not a known argument: like the Management UI it goes into Args.
+        assert_eq!(f[5].detail, "x-queue-type: classic");
+        assert_eq!(f[6].detail, "Policy: ha-all");
     }
 
     #[test]
-    fn unknown_arguments_collapse_into_one_args_tag() {
-        let f = queue_features(
-            false,
-            false,
-            false,
-            &args(json!({ "x-overflow": "reject-publish", "x-custom": true })),
-        );
+    fn quorum_arguments_have_their_own_badges() {
+        let arguments = args(json!({
+            "x-delivery-limit": 20,
+            "x-overflow": "reject-publish",
+            "x-queue-leader-locator": "balanced"
+        }));
+        let f = queue_features(FeatureSource {
+            arguments: Some(&arguments),
+            ..Default::default()
+        });
+        assert_eq!(labels(&f), ["DlL", "Ovfl", "LL"]);
+    }
+
+    #[test]
+    fn unknown_arguments_collapse_into_one_sorted_args_badge() {
+        let arguments = args(json!({ "x-custom": true, "another": "x" }));
+        let f = queue_features(FeatureSource {
+            arguments: Some(&arguments),
+            ..Default::default()
+        });
         assert_eq!(labels(&f), ["Args"]);
-        assert_eq!(f[0].detail, "x-custom = true\nx-overflow = reject-publish");
+        assert_eq!(f[0].detail, "another: x\nx-custom: true");
+    }
+
+    #[test]
+    fn single_active_consumer_false_is_hidden() {
+        let off = args(json!({ "x-single-active-consumer": false }));
+        let on = args(json!({ "x-single-active-consumer": true }));
+        let source = |a| FeatureSource {
+            arguments: Some(a),
+            ..Default::default()
+        };
+        assert!(queue_features(source(&off)).is_empty());
+        assert_eq!(labels(&queue_features(source(&on))), ["SAC"]);
     }
 
     #[test]
     fn empty_dead_letter_exchange_reads_as_default_exchange() {
-        let f = queue_features(
-            false,
-            false,
-            false,
-            &args(json!({"x-dead-letter-exchange": ""})),
+        let arguments = args(json!({ "x-dead-letter-exchange": "" }));
+        let f = queue_features(FeatureSource {
+            arguments: Some(&arguments),
+            ..Default::default()
+        });
+        assert_eq!(
+            f[0].detail,
+            "Dead letter exchange (x-dead-letter-exchange): (default exchange)"
         );
-        assert_eq!(f[0].detail, "Dead letter exchange: (default exchange)");
     }
 
     #[test]
-    fn nothing_set_means_no_tags() {
-        assert!(queue_features(false, false, false, &Map::new()).is_empty());
+    fn operator_policy_and_empty_policy() {
+        let f = queue_features(FeatureSource {
+            policy: Some(""),
+            operator_policy: Some("limits"),
+            ..Default::default()
+        });
+        assert_eq!(labels(&f), ["limits"]);
+        assert_eq!(f[0].detail, "Operator policy: limits");
+    }
+
+    #[test]
+    fn nothing_set_means_no_badges() {
+        assert!(queue_features(FeatureSource::default()).is_empty());
     }
 }
