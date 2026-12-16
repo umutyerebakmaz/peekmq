@@ -7,6 +7,8 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants as _},
     h_flex,
     table::{Column, ColumnSort, TableDelegate, TableState},
+    tag::Tag,
+    tooltip::Tooltip,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -18,6 +20,7 @@ use crate::format;
 enum Col {
     Name,
     Kind,
+    Features,
     State,
     Messages,
     Ready,
@@ -27,9 +30,10 @@ enum Col {
     Consumers,
 }
 
-const COLUMNS: [Col; 9] = [
+const COLUMNS: [Col; 10] = [
     Col::Name,
     Col::Kind,
+    Col::Features,
     Col::State,
     Col::Messages,
     Col::Ready,
@@ -52,6 +56,7 @@ impl Col {
         let (key, title, width) = match self {
             Col::Name => ("name", "Queue", 300.),
             Col::Kind => ("type", "Type", 80.),
+            Col::Features => ("features", "Features", 170.),
             Col::State => ("state", "State", 100.),
             Col::Messages => ("messages", "Messages", 100.),
             Col::Ready => ("ready", "Ready", 90.),
@@ -60,7 +65,12 @@ impl Col {
             Col::OutRate => ("out", "Out/s", 80.),
             Col::Consumers => ("consumers", "Consumers", 100.),
         };
-        let column = Column::new(key, title).width(px(width)).sortable();
+        let column = Column::new(key, title).width(px(width));
+        let column = if self == Col::Features {
+            column
+        } else {
+            column.sortable()
+        };
         if self.is_numeric() {
             column.text_right()
         } else {
@@ -69,7 +79,7 @@ impl Col {
     }
 
     fn is_numeric(self) -> bool {
-        !matches!(self, Col::Name | Col::Kind | Col::State)
+        !matches!(self, Col::Name | Col::Kind | Col::Features | Col::State)
     }
 
     fn tint(self) -> Option<Tint> {
@@ -88,7 +98,7 @@ impl Col {
             Col::InRate => q.publish_rate,
             Col::OutRate => q.deliver_rate,
             Col::Consumers => q.consumers as f64,
-            Col::Name | Col::Kind | Col::State => 0.0,
+            Col::Name | Col::Kind | Col::Features | Col::State => 0.0,
         }
     }
 
@@ -100,7 +110,7 @@ impl Col {
             Col::InRate => format::rate(t.publish_rate),
             Col::OutRate => format::rate(t.deliver_rate),
             Col::Consumers => format::count(t.consumers),
-            Col::Name | Col::Kind | Col::State => return None,
+            Col::Name | Col::Kind | Col::Features | Col::State => return None,
         })
     }
 
@@ -108,6 +118,13 @@ impl Col {
         match self {
             Col::Name => q.name.clone().into(),
             Col::Kind => q.kind.clone().into(),
+            Col::Features => q
+                .features
+                .iter()
+                .map(|f| f.label.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+                .into(),
             Col::State => q.state.clone().into(),
             Col::Messages => format::count(q.messages).into(),
             Col::Ready => format::count(q.ready).into(),
@@ -122,6 +139,7 @@ impl Col {
         match self {
             Col::Name => a.name.cmp(&b.name),
             Col::Kind => a.kind.cmp(&b.kind),
+            Col::Features => std::cmp::Ordering::Equal,
             Col::State => a.state.cmp(&b.state),
             _ => self.value(a).total_cmp(&self.value(b)),
         }
@@ -306,16 +324,23 @@ impl TableDelegate for QueueTable {
             },
 
             Some(Row::Queue(q)) => match c {
-                Col::Name => h_flex()
-                    .gap_2()
+                Col::Name => div()
+                    .pl_5()
                     .overflow_hidden()
-                    .child(div().pl_5().child(q.name.clone()))
-                    .child(
+                    .child(q.name.clone())
+                    .into_any_element(),
+                Col::Features => h_flex()
+                    .gap_1()
+                    .overflow_hidden()
+                    .children(q.features.iter().enumerate().map(|(ix, feature)| {
+                        let detail: SharedString = feature.detail.clone().into();
                         div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(q.node.clone()),
-                    )
+                            .id(("feature", row * 16 + ix))
+                            .tooltip(move |window, cx| {
+                                Tooltip::new(detail.clone()).build(window, cx)
+                            })
+                            .child(Tag::secondary().xsmall().child(feature.label.clone()))
+                    }))
                     .into_any_element(),
                 Col::State => {
                     let dot = match q.health() {
