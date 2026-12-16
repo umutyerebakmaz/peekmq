@@ -1,0 +1,21 @@
+# Code owners are requested for review automatically, and Renovate reads this
+# file too (reviewersFromCodeOwners in ../renovate.json), so dependency pull
+# requests reach the same people as the code they touch.
+#
+# Later lines win: the last matching pattern decides the owner.
+
+*                           @umutyerebakmaz
+
+# Crates
+/crates/peekmq-core/        @umutyerebakmaz
+/crates/peekmq-app/         @umutyerebakmaz
+
+# Toolchain and dependency pins
+/rust-toolchain.toml        @umutyerebakmaz
+/Cargo.toml                 @umutyerebakmaz
+/Cargo.lock                 @umutyerebakmaz
+
+# Repository-wide settings and automation
+/.github/                   @umutyerebakmaz
+/renovate.json              @umutyerebakmaz
+/CLAUDE.md                  @umutyerebakmaz
