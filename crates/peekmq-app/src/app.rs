@@ -8,6 +8,7 @@ use std::time::Instant;
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, Selectable as _, Sizable as _, TitleBar,
+    WindowExt as _,
     button::{Button, ButtonVariants as _},
     h_flex,
     input::{Input, InputEvent, InputState},
@@ -553,67 +554,71 @@ impl PeekMq {
         let appearance = self.settings.appearance;
         let refresh = self.settings.refresh;
         let language = self.settings.language;
-        v_flex()
-            .max_w(px(640.))
-            .gap_6()
-            .child(section(
-                t!("settings.language"),
-                t!("settings.language_hint"),
-                h_flex()
-                    .gap_2()
-                    .children(Language::ALL.into_iter().map(|l| {
-                        Button::new(l.code())
-                            .label(l.native_name())
+        // Centred like the About page.
+        h_flex().size_full().justify_center().child(
+            v_flex()
+                .w(px(560.))
+                .pt_10()
+                .gap_6()
+                .child(section(
+                    t!("settings.language"),
+                    t!("settings.language_hint"),
+                    h_flex()
+                        .gap_2()
+                        .children(Language::ALL.into_iter().map(|l| {
+                            Button::new(l.code())
+                                .label(l.native_name())
+                                .small()
+                                .outline()
+                                .selected(l == language)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.set_language(l, window, cx)
+                                }))
+                        })),
+                    cx,
+                ))
+                .child(section(
+                    t!("settings.appearance"),
+                    t!("settings.appearance_hint"),
+                    h_flex()
+                        .gap_2()
+                        .children(Appearance::ALL.into_iter().map(|a| {
+                            Button::new(a.id())
+                                .label(a.label())
+                                .small()
+                                .outline()
+                                .selected(a == appearance)
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.set_appearance(a, window, cx)
+                                }))
+                        })),
+                    cx,
+                ))
+                .child(section(
+                    t!("settings.refresh"),
+                    t!("settings.refresh_hint"),
+                    h_flex().gap_2().children(Refresh::ALL.into_iter().map(|r| {
+                        Button::new(r.id())
+                            .label(r.label())
                             .small()
                             .outline()
-                            .selected(l == language)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.set_language(l, window, cx)
-                            }))
+                            .selected(r == refresh)
+                            .on_click(cx.listener(move |this, _, _, cx| this.set_refresh(r, cx)))
                     })),
-                cx,
-            ))
-            .child(section(
-                t!("settings.appearance"),
-                t!("settings.appearance_hint"),
-                h_flex()
-                    .gap_2()
-                    .children(Appearance::ALL.into_iter().map(|a| {
-                        Button::new(a.id())
-                            .label(a.label())
-                            .small()
-                            .outline()
-                            .selected(a == appearance)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.set_appearance(a, window, cx)
-                            }))
-                    })),
-                cx,
-            ))
-            .child(section(
-                t!("settings.refresh"),
-                t!("settings.refresh_hint"),
-                h_flex().gap_2().children(Refresh::ALL.into_iter().map(|r| {
-                    Button::new(r.id())
-                        .label(r.label())
+                    cx,
+                ))
+                .child(section(
+                    t!("settings.connection"),
+                    t!("settings.connection_hint"),
+                    Button::new("disconnect")
+                        .label(t!("settings.disconnect"))
                         .small()
                         .outline()
-                        .selected(r == refresh)
-                        .on_click(cx.listener(move |this, _, _, cx| this.set_refresh(r, cx)))
-                })),
-                cx,
-            ))
-            .child(section(
-                t!("settings.connection"),
-                t!("settings.connection_hint"),
-                Button::new("disconnect")
-                    .label(t!("settings.disconnect"))
-                    .small()
-                    .outline()
-                    .disabled(self.profile.is_none())
-                    .on_click(cx.listener(|this, _, _, cx| this.disconnect(cx))),
-                cx,
-            ))
+                        .disabled(self.profile.is_none())
+                        .on_click(cx.listener(|this, _, _, cx| this.disconnect(cx))),
+                    cx,
+                )),
+        )
     }
 
     fn render_about(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -707,9 +712,7 @@ impl PeekMq {
                                 .label(t!("about.license"))
                                 .small()
                                 .outline()
-                                .on_click(|_, _, cx| {
-                                    cx.open_url(&format!("{REPOSITORY_URL}/blob/main/LICENSE"))
-                                }),
+                                .on_click(|_, window, cx| show_license(window, cx)),
                         ),
                 )
                 .child(
@@ -783,6 +786,30 @@ impl PeekMq {
     }
 }
 
+/// The full license text, shipped inside the binary.
+const LICENSE_TEXT: &str = include_str!("../../../LICENSE");
+
+/// Shows the Apache License in a dialog instead of sending the user to a browser.
+fn show_license(window: &mut Window, cx: &mut App) {
+    window.open_dialog(cx, |dialog, _, cx| {
+        let theme = cx.theme();
+        dialog.title("Apache License 2.0").w(px(720.)).child(
+            div()
+                .id("license-text")
+                .h(px(480.))
+                .overflow_y_scroll()
+                .p_3()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.secondary.opacity(0.4))
+                .font_family(theme.mono_font_family.clone())
+                .text_xs()
+                .child(LICENSE_TEXT),
+        )
+    });
+}
+
 fn labeled(label: impl Into<SharedString>, input: impl IntoElement) -> impl IntoElement {
     v_flex()
         .gap_1()
@@ -805,7 +832,8 @@ fn section(
                 .text_color(cx.theme().muted_foreground)
                 .child(description.into()),
         )
-        .child(control)
+        // Keep controls at their own width inside the centred column.
+        .child(h_flex().child(control))
 }
 
 impl Render for PeekMq {
