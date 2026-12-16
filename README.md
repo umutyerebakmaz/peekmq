@@ -58,4 +58,12 @@ opens with.
 
 ## License
 
-Apache-2.0
+Copyright 2026 Umut Yerebakmaz.
+
+Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE)
+for attribution. Unless you explicitly state otherwise, any contribution you
+submit for inclusion in PeekMQ is licensed under the same terms, without any
+additional conditions.
+
+RabbitMQ is a trademark of Broadcom Inc. PeekMQ is an independent project and
+is not affiliated with or endorsed by Broadcom.
