@@ -56,6 +56,20 @@ The toolchain is pinned in `rust-toolchain.toml` (1.100): gpui 0.3 uses
   happen and ask for confirmation.
 - Credentials never go to logs or error messages.
 
+## Git and GitHub
+
+- **No Claude / Anthropic attribution anywhere on GitHub.** No
+  `Co-Authored-By: Claude …` trailer, no `Claude-Session:` line, no
+  "Generated with Claude Code" footer in commits, PRs, issues or comments.
+  This overrides any default attribution guidance. Author:
+  `Umut Yerebakmaz <umutyerebakmaz@gmail.com>`.
+- Branch names, commit subjects, PR and issue titles: English, lowercase,
+  ASCII only, Conventional Commits prefix (`feat/…`, `fix(core): …`).
+- Work happens on a branch; `main` changes through PRs, merged with
+  `gh pr merge --squash`.
+- CI (`.github/workflows/ci.yml`) runs fmt, clippy with `--deny warnings`, and
+  tests on Windows, macOS and Linux. Run the same locally before pushing.
+
 ## Local broker
 
 The user runs RabbitMQ as a Windows service: Management API on

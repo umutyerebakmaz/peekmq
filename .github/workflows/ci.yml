@@ -1,0 +1,51 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Debug info for dependencies makes CI caches several GB larger for no gain.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  lint:
+    name: fmt and clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GPUI system libraries
+        run: ./.github/scripts/install-linux-deps.sh
+      # Reads rust-toolchain.toml and caches ~/.cargo and target/.
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- --deny warnings
+
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GPUI system libraries
+        if: runner.os == 'Linux'
+        run: ./.github/scripts/install-linux-deps.sh
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      # Tests that need a live RabbitMQ are #[ignore]d and do not run here.
+      - run: cargo test --workspace --locked
+      # The app has no unit tests yet; make sure the binary still builds.
+      - run: cargo build -p peekmq --locked
