@@ -139,21 +139,11 @@ fn card(ix: usize, metric: Metric, history: &MetricHistory, cx: &App) -> impl In
                 .child(format!("peak {}", metric.display(peak))),
         )
         .child(
-            h_flex()
-                .gap_1()
-                .items_baseline()
-                .child(
-                    div()
-                        .text_2xl()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(metric.display(value)),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(metric.unit()),
-                ),
+            div().text_2xl().font_weight(FontWeight::SEMIBOLD).child(
+                format!("{} {}", metric.display(value), metric.unit())
+                    .trim_end()
+                    .to_string(),
+            ),
         )
         .child(
             div().flex_1().min_h_0().child(
