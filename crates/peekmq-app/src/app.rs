@@ -16,6 +16,7 @@ use gpui_kit::component::{
     theme::{Theme, ThemeMode},
     v_flex,
 };
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{ConnectionProfile, CoreError, QueueDetail, QueueKey, Snapshot};
 
@@ -559,44 +560,116 @@ impl PeekMq {
 
     fn render_about(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        v_flex()
-            .max_w(px(640.))
-            .gap_3()
-            .child(
-                h_flex()
-                    .gap_2()
-                    .items_baseline()
-                    .child(
-                        div()
-                            .text_2xl()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child("PeekMQ"),
-                    )
-                    .child(
-                        div()
-                            .text_color(theme.muted_foreground)
-                            .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
-                    ),
-            )
-            .child("An open-source, native desktop client for RabbitMQ.")
-            .child(
-                div().text_sm().text_color(theme.muted_foreground).child(
-                    "Copyright 2026 Umut Yerebakmaz. Licensed under the Apache License 2.0.",
+        let version = format!("Version {}", env!("CARGO_PKG_VERSION"));
+        let facts = [
+            ("Version", env!("CARGO_PKG_VERSION").to_string()),
+            ("License", "Apache License 2.0".to_string()),
+            ("Copyright", "© 2026 Umut Yerebakmaz".to_string()),
+            ("Built with", "Rust and GPUI Kit".to_string()),
+        ];
+
+        h_flex().size_full().justify_center().child(
+            v_flex()
+                .w(px(460.))
+                .pt_10()
+                .gap_6()
+                .items_center()
+                // Identity
+                .child(
+                    div()
+                        .size(px(64.))
+                        .rounded_2xl()
+                        .bg(theme.primary)
+                        .text_color(theme.primary_foreground)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_3xl()
+                        .font_weight(FontWeight::BOLD)
+                        .child("P"),
+                )
+                .child(
+                    v_flex()
+                        .items_center()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_2xl()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("PeekMQ"),
+                        )
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(theme.muted_foreground)
+                                .child(version),
+                        )
+                        .child(
+                            div()
+                                .pt_2()
+                                .text_center()
+                                .child("An open-source, native desktop client for RabbitMQ."),
+                        ),
+                )
+                // Facts
+                .child(
+                    v_flex()
+                        .w_full()
+                        .rounded_lg()
+                        .border_1()
+                        .border_color(theme.border)
+                        .children(facts.into_iter().enumerate().map(|(ix, (label, value))| {
+                            h_flex()
+                                .px_4()
+                                .py_2p5()
+                                .justify_between()
+                                .text_sm()
+                                .when(ix > 0, |row| row.border_t_1().border_color(theme.border))
+                                .child(div().text_color(theme.muted_foreground).child(label))
+                                .child(value)
+                        })),
+                )
+                // Links
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .child(
+                            Button::new("repository")
+                                .label("Source code")
+                                .small()
+                                .primary()
+                                .on_click(|_, _, cx| cx.open_url(REPOSITORY_URL)),
+                        )
+                        .child(
+                            Button::new("issues")
+                                .label("Report an issue")
+                                .small()
+                                .outline()
+                                .on_click(|_, _, cx| {
+                                    cx.open_url(&format!("{REPOSITORY_URL}/issues/new"))
+                                }),
+                        )
+                        .child(
+                            Button::new("license")
+                                .label("License")
+                                .small()
+                                .outline()
+                                .on_click(|_, _, cx| {
+                                    cx.open_url(&format!("{REPOSITORY_URL}/blob/main/LICENSE"))
+                                }),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_center()
+                        .text_color(theme.muted_foreground)
+                        .child(
+                            "RabbitMQ is a trademark of Broadcom Inc. PeekMQ is an independent \
+                             project and is not affiliated with or endorsed by Broadcom.",
+                        ),
                 ),
-            )
-            .child(div().text_sm().text_color(theme.muted_foreground).child(
-                "RabbitMQ is a trademark of Broadcom Inc. PeekMQ is an independent \
-                         project and is not affiliated with or endorsed by Broadcom.",
-            ))
-            .child(
-                h_flex().child(
-                    Button::new("repository")
-                        .label("Source code on GitHub")
-                        .small()
-                        .outline()
-                        .on_click(|_, _, cx| cx.open_url(REPOSITORY_URL)),
-                ),
-            )
+        )
     }
 
     fn render_status_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -604,13 +677,7 @@ impl PeekMq {
         let (dot, text) = match (&self.link, &self.snapshot) {
             (Link::Disconnected, _) => (theme.muted_foreground, "Not connected".to_string()),
             (Link::Connecting, _) => (theme.warning, "Connecting…".to_string()),
-            (Link::Live, Some(s)) => (
-                theme.success,
-                format!(
-                    "{} · RabbitMQ {}",
-                    s.cluster.node, s.cluster.rabbitmq_version
-                ),
-            ),
+            (Link::Live, Some(s)) => (theme.success, format!("Cluster {}", s.cluster.cluster_name)),
             (Link::Live, None) => (theme.success, "Connected".to_string()),
             (Link::Failed(err), _) => (theme.danger, format!("Connection problem: {err}")),
         };
@@ -639,6 +706,12 @@ impl PeekMq {
             Some(_) => format!("Refresh every {}", self.settings.refresh.label()),
             None => "Refresh paused".to_string(),
         };
+        let versions = self.snapshot.as_ref().map(|s| {
+            format!(
+                "RabbitMQ {}   Erlang {}",
+                s.cluster.rabbitmq_version, s.cluster.erlang_version
+            )
+        });
 
         StatusBar::new()
             .left(
@@ -649,6 +722,7 @@ impl PeekMq {
                     .child(text),
             )
             .left(div().children(counts))
+            .right(div().children(versions))
             .right(div().child(refresh))
     }
 }

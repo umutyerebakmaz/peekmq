@@ -12,6 +12,7 @@ async fn loads_cluster_and_queues_from_local_broker() {
 
     let cluster = &snapshot.cluster;
     assert!(!cluster.rabbitmq_version.is_empty());
+    assert!(!cluster.erlang_version.is_empty());
     assert_eq!(cluster.queues as usize, snapshot.queues.len());
     for q in &snapshot.queues {
         assert!(q.ready <= q.messages);
