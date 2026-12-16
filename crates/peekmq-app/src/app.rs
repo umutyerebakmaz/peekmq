@@ -16,6 +16,7 @@ mod new_queue;
 mod overview;
 mod publish_form;
 mod queue_actions;
+mod replicas;
 
 use std::time::Instant;
 
@@ -43,6 +44,7 @@ use access::AccessPage;
 use clients::{ChannelTable, ClientKind, ConnectionTable, Loaded};
 use exchanges::ExchangeDetailState;
 use message_view::MessageView;
+use replicas::ReplicasState;
 
 use crate::client_tables::ListTable;
 use crate::exchange_table::ExchangeTable;
@@ -146,6 +148,8 @@ enum DetailTab {
     Messages,
     Consumers,
     Bindings,
+    /// Quorum queues and streams only.
+    Replicas,
 }
 
 /// The Messages tab: what the last read (stream peek or "Get messages")
@@ -216,6 +220,8 @@ pub struct PeekMq {
     selected: Option<QueueKey>,
     detail: DetailState,
     detail_tab: DetailTab,
+    replicas: ReplicasState,
+    _replicas_load: Option<Task<()>>,
     selected_exchange: Option<ExchangeKey>,
     exchange_detail: ExchangeDetailState,
     _exchange_load: Option<Task<()>>,
@@ -361,6 +367,8 @@ impl PeekMq {
             selected: None,
             detail: DetailState::Loading,
             detail_tab: DetailTab::Overview,
+            replicas: ReplicasState::Idle,
+            _replicas_load: None,
             selected_exchange: None,
             exchange_detail: ExchangeDetailState::Loading,
             _exchange_load: None,
@@ -394,6 +402,8 @@ impl PeekMq {
         }
         self.selected = Some(key);
         self.detail = DetailState::Loading;
+        self.replicas = ReplicasState::Idle;
+        self._replicas_load = None;
         self.messages = MessagesState::Idle;
         self._messages_load = None;
         self.load_detail(cx);
@@ -411,6 +421,7 @@ impl PeekMq {
 
     /// (Re)reads the selected queue. Called on selection and after every poll.
     fn load_detail(&mut self, cx: &mut Context<Self>) {
+        self.load_replicas(cx);
         let (Some(profile), Some(key)) = (self.profile.clone(), self.selected.clone()) else {
             return;
         };

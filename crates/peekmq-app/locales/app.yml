@@ -3000,3 +3000,155 @@ deprecated.in_use:
   de: In Gebrauch
   ru: Используется
   zh-CN: 正在使用
+
+# ------------------------------------------------------------ replicas
+detail.tab.replicas:
+  en: "Replicas %{count}"
+  de: "Replikate %{count}"
+  ru: "Реплики %{count}"
+  zh-CN: "副本 %{count}"
+replica.online:
+  en: Online
+  de: Online
+  ru: В сети
+  zh-CN: 在线
+replica.segments:
+  en: Segments
+  de: Segmente
+  ru: Сегменты
+  zh-CN: 段
+replica.no_quorum:
+  en: Fewer than half of the members are online. The queue cannot accept or deliver messages until more come back.
+  de: Weniger als die Hälfte der Mitglieder ist online. Die Queue kann keine Nachrichten annehmen oder ausliefern, bis mehr zurück sind.
+  ru: В сети меньше половины участников. Очередь не может принимать и доставлять сообщения, пока не вернутся остальные.
+  zh-CN: 在线成员不足一半。在更多成员恢复之前，队列无法接收或投递消息。
+replica.degraded:
+  en: Some members are offline. The queue still works, but tolerates fewer failures.
+  de: Einige Mitglieder sind offline. Die Queue funktioniert, verkraftet aber weniger Ausfälle.
+  ru: Часть участников не в сети. Очередь работает, но выдержит меньше сбоев.
+  zh-CN: 部分成员离线。队列仍可工作，但能容忍的故障更少。
+replica.members:
+  en: Members
+  de: Mitglieder
+  ru: Участники
+  zh-CN: 成员
+replica.leader:
+  en: Leader
+  de: Leader
+  ru: Лидер
+  zh-CN: 领导者
+replica.state_online:
+  en: Online
+  de: Online
+  ru: В сети
+  zh-CN: 在线
+replica.state_offline:
+  en: Offline
+  de: Offline
+  ru: Не в сети
+  zh-CN: 离线
+replica.raft_state:
+  en: Raft state
+  de: Raft-Zustand
+  ru: Состояние Raft
+  zh-CN: Raft 状态
+replica.membership:
+  en: Membership
+  de: Mitgliedschaft
+  ru: Членство
+  zh-CN: 成员身份
+replica.term:
+  en: Term
+  de: Term
+  ru: Срок (term)
+  zh-CN: 任期
+replica.commit_index:
+  en: Commit index
+  de: Commit-Index
+  ru: Индекс фиксации
+  zh-CN: 提交索引
+replica.last_applied:
+  en: Last applied
+  de: Zuletzt angewendet
+  ru: Последний применённый
+  zh-CN: 最后应用
+replica.lag:
+  en: Behind the leader
+  de: Rückstand zum Leader
+  ru: Отставание от лидера
+  zh-CN: 落后于领导者
+replica.readers:
+  en: Readers
+  de: Leser
+  ru: Читатели
+  zh-CN: 读取者
+replica.stream:
+  en: Stream
+  de: Stream
+  ru: Поток
+  zh-CN: 流
+replica.oldest:
+  en: Oldest message
+  de: Älteste Nachricht
+  ru: Самое старое сообщение
+  zh-CN: 最早的消息
+replica.empty:
+  en: Empty
+  de: Leer
+  ru: Пусто
+  zh-CN: 空
+replica.stream_consumers:
+  en: Stream protocol consumers
+  de: Consumer über das Stream-Protokoll
+  ru: Потребители по протоколу stream
+  zh-CN: 流协议消费者
+replica.stream_publishers:
+  en: Stream protocol publishers
+  de: Publisher über das Stream-Protokoll
+  ru: Издатели по протоколу stream
+  zh-CN: 流协议发布者
+replica.no_stream_plugin:
+  en: Enable the rabbitmq_stream_management plugin to see consumer offsets and publishers.
+  de: Aktivieren Sie das Plugin rabbitmq_stream_management, um Consumer-Offsets und Publisher zu sehen.
+  ru: Включите плагин rabbitmq_stream_management, чтобы видеть смещения потребителей и издателей.
+  zh-CN: 启用 rabbitmq_stream_management 插件以查看消费者偏移量和发布者。
+replica.no_stream_consumers:
+  en: No consumer reads this stream over the stream protocol. AMQP consumers are under Consumers.
+  de: Kein Consumer liest diesen Stream über das Stream-Protokoll. AMQP-Consumer stehen unter Consumer.
+  ru: Никто не читает этот поток по протоколу stream. Потребители AMQP — на вкладке «Потребители».
+  zh-CN: 没有消费者通过流协议读取此流。AMQP 消费者见“消费者”。
+replica.offset:
+  en: Offset
+  de: Offset
+  ru: Смещение
+  zh-CN: 偏移量
+replica.offset_lag:
+  en: Behind the end
+  de: Rückstand zum Ende
+  ru: Отставание от конца
+  zh-CN: 距末尾
+replica.credits:
+  en: Credits
+  de: Credits
+  ru: Кредиты
+  zh-CN: 信用
+replica.consumed:
+  en: Consumed
+  de: Gelesen
+  ru: Прочитано
+  zh-CN: 已消费
+replica.published:
+  en: Published
+  de: Gesendet
+  ru: Опубликовано
+  zh-CN: 已发布
+replica.confirmed:
+  en: Confirmed
+  de: Bestätigt
+  ru: Подтверждено
+  zh-CN: 已确认
+replica.errored:
+  en: Errors
+  de: Fehler
+  ru: Ошибки
+  zh-CN: 错误

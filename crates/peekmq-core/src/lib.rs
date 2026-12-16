@@ -20,6 +20,7 @@ mod overview;
 mod peek;
 mod policies;
 mod queues;
+mod replicas;
 mod tap;
 
 pub use access::{
@@ -68,6 +69,9 @@ pub use policies::{
     load_policies, save_policy, set_cluster_name,
 };
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
+pub use replicas::{
+    QueueReplicas, Replica, StreamConsumer, StreamInfo, StreamPublisher, load_replicas,
+};
 pub use tap::{TAP_BACKLOG, Tap, TapBinding, start_tap, tap_bindings};
 
 use rabbitmq_http_client::api::Client;
