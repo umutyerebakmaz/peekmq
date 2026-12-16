@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 rabbitmq_http_client.workspace = true
+reqwest.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
