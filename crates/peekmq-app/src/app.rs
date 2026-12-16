@@ -1,7 +1,12 @@
 //! The main window: title bar with search, tabs, page content and status bar.
 
+mod binding_form;
 mod detail_panel;
+mod form;
+mod messages;
+mod move_form;
 mod new_queue;
+mod publish_form;
 mod queue_actions;
 
 use std::time::Instant;
@@ -21,7 +26,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use peekmq_core::{ConnectionProfile, CoreError, QueueDetail, QueueKey, Snapshot};
+use peekmq_core::{ConnectionProfile, CoreError, QueueDetail, QueueKey, ReadMessage, Snapshot};
 
 use crate::i18n::Language;
 use crate::metrics::{self, Histories};
@@ -110,8 +115,40 @@ enum DetailState {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum DetailTab {
     Overview,
+    Messages,
     Consumers,
     Bindings,
+}
+
+/// The Messages tab: what the last "Get messages" returned.
+enum MessagesState {
+    Idle,
+    Loading,
+    Ready(Vec<ReadMessage>),
+    Failed(String),
+}
+
+/// Emitted by a dialog's form when it is done: the dialog closes and the
+/// message shows as a notification.
+pub struct FormDone {
+    pub message: String,
+    pub warning: bool,
+}
+
+impl FormDone {
+    pub fn success(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            warning: false,
+        }
+    }
+
+    pub fn warning(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            warning: true,
+        }
+    }
 }
 
 pub struct PeekMq {
@@ -131,6 +168,10 @@ pub struct PeekMq {
     selected: Option<QueueKey>,
     detail: DetailState,
     detail_tab: DetailTab,
+    messages: MessagesState,
+    /// How many messages "Get messages" reads.
+    get_count: Entity<InputState>,
+    _messages_load: Option<Task<()>>,
     _poll: Option<Task<()>>,
     _detail_load: Option<Task<()>>,
     _form_events: Option<Subscription>,
@@ -158,6 +199,11 @@ impl PeekMq {
         });
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(t!("search.placeholder")));
         let table = cx.new(|cx| TableState::new(QueueTable::default(), window, cx));
+        let get_count = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value("5")
+                .validate(|text, _| text.chars().all(|c| c.is_ascii_digit()))
+        });
 
         let search_events = cx.subscribe(&search, |this, input, event, cx| {
             if matches!(event, InputEvent::Change) {
@@ -198,6 +244,9 @@ impl PeekMq {
             selected: None,
             detail: DetailState::Loading,
             detail_tab: DetailTab::Overview,
+            messages: MessagesState::Idle,
+            get_count,
+            _messages_load: None,
             _poll: None,
             _detail_load: None,
             _form_events: None,
@@ -211,12 +260,16 @@ impl PeekMq {
         }
         self.selected = Some(key);
         self.detail = DetailState::Loading;
+        self.messages = MessagesState::Idle;
+        self._messages_load = None;
         self.load_detail(cx);
         cx.notify();
     }
 
     fn close_detail(&mut self, cx: &mut Context<Self>) {
         self.selected = None;
+        self.messages = MessagesState::Idle;
+        self._messages_load = None;
         self._detail_load = None;
         self.table.update(cx, |table, cx| table.clear_selection(cx));
         cx.notify();
@@ -275,6 +328,8 @@ impl PeekMq {
         self.last_poll = None;
         self.selected = None;
         self._detail_load = None;
+        self.messages = MessagesState::Idle;
+        self._messages_load = None;
         self.link = Link::Disconnected;
         self.table.update(cx, |table, cx| {
             table.delegate_mut().clear();

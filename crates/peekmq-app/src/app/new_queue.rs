@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{ConnectionProfile, NewQueue, QueueKey, QueueType};
 
+use super::form::field;
 use crate::i18n::{input_error_text, queue_type_name};
 use crate::{error_text, runtime};
 use rust_i18n::t;
@@ -150,29 +151,6 @@ impl NewQueueForm {
             });
         }));
     }
-}
-
-fn field(
-    label: impl Into<SharedString>,
-    hint: Option<SharedString>,
-    input: impl IntoElement,
-    cx: &App,
-) -> Div {
-    v_flex()
-        .gap_1()
-        .child(
-            h_flex()
-                .gap_2()
-                .text_sm()
-                .child(label.into())
-                .children(hint.map(|h| {
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(h)
-                })),
-        )
-        .child(input)
 }
 
 impl Render for NewQueueForm {

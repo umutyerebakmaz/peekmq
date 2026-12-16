@@ -3,7 +3,10 @@
 //! GPUI Kit keeps its own strings (dialog buttons and the like) in the same
 //! `rust_i18n` locale, so switching here switches those too where it has them.
 
-use peekmq_core::{ArgumentUnit, CoreError, FeatureDetail, QueueInputError, QueueType};
+use peekmq_core::{
+    ArgumentUnit, BindingInputError, CoreError, FeatureDetail, MAX_GET, MessageInputError,
+    MoveInputError, QueueInputError, QueueType,
+};
 use rust_i18n::t;
 
 /// Languages the interface is translated into.
@@ -77,7 +80,41 @@ pub fn error_text(err: &CoreError) -> String {
         CoreError::QueueExists(key) => {
             t!("error.queue_exists", name = key.name, vhost = key.vhost).into()
         }
+        CoreError::QueueMissing(key) => {
+            t!("error.queue_missing", name = key.name, vhost = key.vhost).into()
+        }
+        CoreError::Message(err) => message_error_text(err),
+        CoreError::Binding(err) => binding_error_text(*err),
+        CoreError::Move(err) => move_error_text(*err),
+        CoreError::ShovelUnavailable => t!("move.no_shovel").into(),
+        CoreError::MoveInProgress(key) => t!("error.move_in_progress", name = key.name).into(),
     }
+}
+
+pub fn message_error_text(err: &MessageInputError) -> String {
+    match err {
+        MessageInputError::InvalidBase64 => t!("publish.error.base64"),
+        MessageInputError::InvalidHeader(line) => t!("publish.error.header", line = line),
+        MessageInputError::InvalidCount => t!("get.error.count", max = MAX_GET),
+    }
+    .into()
+}
+
+pub fn binding_error_text(err: BindingInputError) -> String {
+    match err {
+        BindingInputError::NoExchange => t!("binding_form.error.no_exchange"),
+        BindingInputError::DefaultExchange => t!("binding_form.error.default_exchange"),
+        BindingInputError::InvalidArguments => t!("binding_form.error.arguments"),
+    }
+    .into()
+}
+
+pub fn move_error_text(err: MoveInputError) -> String {
+    match err {
+        MoveInputError::NoDestination => t!("move.error.no_destination"),
+        MoveInputError::SameQueue => t!("move.error.same_queue"),
+    }
+    .into()
 }
 
 pub fn queue_type_name(kind: QueueType) -> String {

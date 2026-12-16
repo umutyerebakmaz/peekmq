@@ -103,3 +103,131 @@ async fn creates_purges_and_deletes_a_temporary_queue() {
             .is_err()
     );
 }
+
+#[tokio::test]
+#[ignore = "needs a local RabbitMQ with the management and shovel plugins"]
+async fn publishes_reads_binds_and_moves_messages() {
+    use peekmq_core::{
+        NewBinding, NewQueue, OutgoingMessage, PayloadEncoding, QueueType, add_binding,
+        create_queue, delete_queue, get_messages, list_exchanges, load_queue_detail, move_messages,
+        publish_message, remove_binding, shovel_available,
+    };
+
+    let profile = ConnectionProfile::local_default();
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let queue = |name: String| NewQueue {
+        vhost: "/".into(),
+        name,
+        kind: QueueType::Classic,
+        durable: true,
+        auto_delete: false,
+        message_ttl_ms: None,
+        max_length: None,
+        dead_letter_exchange: None,
+        dead_letter_routing_key: None,
+    };
+    let source = queue(format!("peekmq-live-src-{nanos}"));
+    let target = queue(format!("peekmq-live-dst-{nanos}"));
+    create_queue(&profile, &source)
+        .await
+        .expect("create source");
+    create_queue(&profile, &target)
+        .await
+        .expect("create target");
+    let key = source.key();
+
+    // Publish through the default exchange, with headers and a binary body.
+    let message = |payload: &str, encoding| OutgoingMessage {
+        vhost: "/".into(),
+        exchange: String::new(),
+        routing_key: key.name.clone(),
+        payload: payload.into(),
+        encoding,
+        persistent: false,
+        content_type: Some("application/json".into()),
+        headers: "tenant: acme".into(),
+    };
+    assert!(
+        publish_message(&profile, &message("{\"n\":1}", PayloadEncoding::Text))
+            .await
+            .unwrap()
+    );
+    assert!(
+        publish_message(&profile, &message("AAEC/w==", PayloadEncoding::Base64))
+            .await
+            .unwrap()
+    );
+    let mut unrouted = message("x", PayloadEncoding::Text);
+    unrouted.routing_key = format!("nobody-{nanos}");
+    assert!(!publish_message(&profile, &unrouted).await.unwrap());
+
+    let read = get_messages(&profile, &key, 10).await.expect("get");
+    assert_eq!(read.len(), 2);
+    assert_eq!(read[0].payload, "{\"n\":1}");
+    assert_eq!(
+        read[0].headers,
+        [("tenant".to_string(), "acme".to_string())]
+    );
+    assert_eq!(read[1].encoding, PayloadEncoding::Base64);
+
+    // Bind to amq.topic, see it, remove it.
+    assert!(
+        list_exchanges(&profile, "/")
+            .await
+            .unwrap()
+            .iter()
+            .any(|e| e.name == "amq.topic")
+    );
+    let binding = NewBinding {
+        queue: key.clone(),
+        exchange: "amq.topic".into(),
+        routing_key: "live.#".into(),
+        arguments: r#"{"x-test": 1}"#.into(),
+    };
+    add_binding(&profile, &binding).await.expect("bind");
+    let detail = load_queue_detail(&profile, &key).await.unwrap();
+    let bound = detail
+        .bindings
+        .iter()
+        .find(|b| b.source == "amq.topic")
+        .expect("binding listed")
+        .clone();
+    remove_binding(&profile, &key, &bound)
+        .await
+        .expect("unbind");
+    let detail = load_queue_detail(&profile, &key).await.unwrap();
+    assert!(detail.bindings.iter().all(|b| b.source != "amq.topic"));
+
+    // Move both messages (the requeued ones) to the target.
+    if shovel_available(&profile).await.unwrap() {
+        move_messages(&profile, &key, &target.name)
+            .await
+            .expect("move");
+        let mut moved = Vec::new();
+        for _ in 0..50 {
+            moved = get_messages(&profile, &target.key(), 10).await.unwrap();
+            if moved.len() == 2 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+        assert_eq!(moved.len(), 2, "both messages moved");
+        assert!(
+            get_messages(&profile, &key, 10).await.unwrap().is_empty(),
+            "source is empty"
+        );
+        let missing = move_messages(&profile, &key, "peekmq-no-such-queue").await;
+        assert!(matches!(
+            missing,
+            Err(peekmq_core::CoreError::QueueMissing(_))
+        ));
+    }
+
+    delete_queue(&profile, &key).await.expect("delete source");
+    delete_queue(&profile, &target.key())
+        .await
+        .expect("delete target");
+}

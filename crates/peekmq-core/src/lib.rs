@@ -5,19 +5,30 @@
 
 mod actions;
 mod api;
+mod bindings;
 mod cluster;
 mod detail;
 mod features;
 mod history;
+mod messages;
+mod moving;
 mod queues;
 
 pub use actions::{
     NewQueue, QueueInputError, QueueType, create_queue, delete_queue, list_vhosts, purge_queue,
 };
+pub use bindings::{
+    BindingInputError, ExchangeRef, NewBinding, add_binding, list_exchanges, remove_binding,
+};
 pub use cluster::ClusterSummary;
 pub use detail::{BindingInfo, ConsumerInfo, QueueDetail, QueueKey, load_queue_detail};
 pub use features::{ArgumentUnit, FeatureDetail, FeatureSource, QueueFeature, queue_features};
 pub use history::MetricHistory;
+pub use messages::{
+    MAX_GET, MessageInputError, OutgoingMessage, PayloadEncoding, ReadMessage, TRUNCATE_BYTES,
+    get_messages, publish_message,
+};
+pub use moving::{MoveInputError, move_messages, shovel_available, shovel_name, validate_move};
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
 
 use rabbitmq_http_client::api::Client;
@@ -69,6 +80,18 @@ pub enum CoreError {
     Input(#[from] QueueInputError),
     #[error("a queue named \"{}\" already exists in {}", .0.name, .0.vhost)]
     QueueExists(QueueKey),
+    #[error("no queue named \"{}\" in {}", .0.name, .0.vhost)]
+    QueueMissing(QueueKey),
+    #[error("invalid message: {0}")]
+    Message(#[from] MessageInputError),
+    #[error("invalid binding: {0}")]
+    Binding(#[from] BindingInputError),
+    #[error("invalid move: {0}")]
+    Move(#[from] MoveInputError),
+    #[error("the shovel plugins (rabbitmq_shovel, rabbitmq_shovel_management) are not enabled")]
+    ShovelUnavailable,
+    #[error("messages are already being moved out of \"{}\"", .0.name)]
+    MoveInProgress(QueueKey),
 }
 
 /// Normalizes what a user types into the Management API endpoint.

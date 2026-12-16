@@ -12,6 +12,7 @@ repository = "https://github.com/umutyerebakmaz/peekmq"
 peekmq-core = { path = "crates/peekmq-core" }
 gpui-kit = "1"
 rabbitmq_http_client = { version = "0.93", default-features = false, features = ["async", "rustls"] }
+base64 = "0.22"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 rust-i18n = "4"
 serde = { version = "1", features = ["derive"] }
