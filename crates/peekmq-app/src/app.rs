@@ -566,13 +566,7 @@ impl PeekMq {
         let (dot, text) = match (&self.link, &self.snapshot) {
             (Link::Disconnected, _) => (theme.muted_foreground, "Not connected".to_string()),
             (Link::Connecting, _) => (theme.warning, "Connecting…".to_string()),
-            (Link::Live, Some(s)) => (
-                theme.success,
-                format!(
-                    "{} · RabbitMQ {}",
-                    s.cluster.node, s.cluster.rabbitmq_version
-                ),
-            ),
+            (Link::Live, Some(s)) => (theme.success, format!("Cluster {}", s.cluster.cluster_name)),
             (Link::Live, None) => (theme.success, "Connected".to_string()),
             (Link::Failed(err), _) => (theme.danger, format!("Connection problem: {err}")),
         };
@@ -601,6 +595,12 @@ impl PeekMq {
             Some(_) => format!("Refresh every {}", self.settings.refresh.label()),
             None => "Refresh paused".to_string(),
         };
+        let versions = self.snapshot.as_ref().map(|s| {
+            format!(
+                "RabbitMQ {}   Erlang {}",
+                s.cluster.rabbitmq_version, s.cluster.erlang_version
+            )
+        });
 
         StatusBar::new()
             .left(
@@ -611,6 +611,7 @@ impl PeekMq {
                     .child(text),
             )
             .left(div().children(counts))
+            .right(div().children(versions))
             .right(div().child(refresh))
     }
 }
