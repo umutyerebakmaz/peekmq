@@ -1,0 +1,72 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":semanticCommits"],
+  "timezone": "Europe/Istanbul",
+  "schedule": ["before 7am on monday"],
+  "prConcurrentLimit": 6,
+  "labels": ["dependencies", "chore"],
+  "reviewersFromCodeOwners": true,
+  "rangeStrategy": "bump",
+  "osvVulnerabilityAlerts": true,
+  "automergeType": "pr-comment",
+  "automergeComment": "renovate: ready to merge",
+  "rebaseWhen": "conflicted",
+  "dependencyDashboard": true,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 7am on the first day of the month"]
+  },
+  "vulnerabilityAlerts": {
+    "labels": ["dependencies", "fix"],
+    "automerge": true
+  },
+  "packageRules": [
+    {
+      "description": "Supply chain: crates are picked up three days after release; security fixes skip this wait",
+      "matchDatasources": ["crate"],
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "Major upgrades wait for a tick on the dependency dashboard",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Patch updates merge on their own when CI is green",
+      "matchUpdateTypes": ["patch", "pin", "digest"],
+      "automerge": true
+    },
+    {
+      "description": "GPUI Kit pins its own GPUI; its updates can change UI APIs, so they are reviewed by hand",
+      "groupName": "gpui kit",
+      "matchPackageNames": ["gpui-kit"],
+      "addLabels": ["app"],
+      "automerge": false
+    },
+    {
+      "description": "Broker access: HTTP clients and the RabbitMQ API client move together",
+      "groupName": "broker clients",
+      "matchPackageNames": ["rabbitmq_http_client", "reqwest", "tokio"],
+      "addLabels": ["core"],
+      "automerge": false
+    },
+    {
+      "description": "Serialization crates in one PR",
+      "groupName": "serde",
+      "matchPackageNames": ["serde", "serde_json"],
+      "addLabels": ["core"]
+    },
+    {
+      "description": "The Rust toolchain pin is reviewed by hand: GPUI may need a newer compiler",
+      "matchManagers": ["rust-toolchain"],
+      "automerge": false
+    },
+    {
+      "description": "GitHub Actions versions in one PR, merged on their own",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions",
+      "addLabels": ["ci"],
+      "automerge": true
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+# Renovate owns dependency updates for this repository (see ../renovate.json).
+# Dependabot version updates are therefore switched off here, so the two bots
+# do not open competing pull requests for the same crate.
+#
+# Dependabot ALERTS stay on: they are the detection layer GitHub surfaces in the
+# Security tab, and Renovate reads them through osvVulnerabilityAlerts.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    # 0 disables Dependabot version updates; Renovate handles them.
+    open-pull-requests-limit: 0
+    labels:
+      - dependencies
+      - fix
+    commit-message:
+      prefix: fix(deps)
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    labels:
+      - dependencies
+      - ci
+    commit-message:
+      prefix: chore(deps)
