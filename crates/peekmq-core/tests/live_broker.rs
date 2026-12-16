@@ -427,9 +427,20 @@ async fn lists_inspects_and_closes_a_client_connection() {
     assert!(detail.tls.is_none());
     assert!(!detail.capabilities.is_empty());
 
-    let channel_detail = load_channel_detail(&profile, &detail.channels[0].name)
-        .await
-        .expect("channel detail");
+    // The channel's consumer list also arrives with a stats tick.
+    let mut channel_detail = None;
+    for _ in 0..20 {
+        let d = load_channel_detail(&profile, &detail.channels[0].name)
+            .await
+            .expect("channel detail");
+        let ready = !d.consumers.is_empty() && d.summary.prefetch == 7;
+        channel_detail = Some(d);
+        if ready {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    let channel_detail = channel_detail.expect("channel detail");
     assert_eq!(channel_detail.summary.prefetch, 7);
     assert_eq!(channel_detail.consumers.len(), 1);
     assert_eq!(channel_detail.consumers[0].queue.name, queue);
@@ -695,4 +706,48 @@ async fn manages_policies_and_reads_cluster_settings() {
     peekmq_core::set_cluster_name(&admin, &cluster.cluster_name)
         .await
         .expect("set cluster name");
+}
+
+#[tokio::test]
+#[ignore = "needs a local RabbitMQ with the management plugin"]
+async fn reads_replicas_of_quorum_queues_and_streams() {
+    use peekmq_core::{NewQueue, QueueType, create_queue, delete_queue};
+
+    let profile = ConnectionProfile::local_default();
+    for kind in [QueueType::Quorum, QueueType::Stream] {
+        let queue = NewQueue {
+            vhost: "/".into(),
+            name: format!("peekmq-replicas-{}", kind.as_str()),
+            kind,
+            durable: true,
+            auto_delete: false,
+            message_ttl_ms: None,
+            max_length: None,
+            dead_letter_exchange: None,
+            dead_letter_routing_key: None,
+        };
+        let key = queue.key();
+        let _ = delete_queue(&profile, &key).await;
+        create_queue(&profile, &queue).await.expect("create");
+
+        let replicas = peekmq_core::load_replicas(&profile, &key)
+            .await
+            .expect("replicas");
+        assert!(!replicas.replicas.is_empty());
+        assert!(replicas.replicas[0].leader);
+        assert!(replicas.has_quorum());
+        match kind {
+            QueueType::Quorum => {
+                assert!(replicas.stream.is_none());
+                // The status endpoint exists on 3.13 and later.
+                assert_eq!(replicas.replicas[0].raft_state.as_deref(), Some("leader"));
+            }
+            _ => {
+                // Segments and readers arrive with the next stats tick.
+                let stream = replicas.stream.expect("stream info");
+                assert!(stream.consumers.as_ref().is_none_or(|c| c.is_empty()));
+            }
+        }
+        delete_queue(&profile, &key).await.expect("delete");
+    }
 }

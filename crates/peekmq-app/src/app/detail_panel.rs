@@ -12,6 +12,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{QueueDetail, QueueHealth};
 
+use super::replicas::has_replicas;
 use super::{DetailState, DetailTab, PeekMq};
 use crate::format;
 use rust_i18n::t;
@@ -120,7 +121,7 @@ impl PeekMq {
     }
 
     fn render_detail_body(&self, d: &QueueDetail, cx: &mut Context<Self>) -> AnyElement {
-        let tabs = [
+        let mut tabs = vec![
             (DetailTab::Overview, t!("detail.tab.overview").to_string()),
             (DetailTab::Messages, t!("detail.tab.messages").to_string()),
             (
@@ -132,10 +133,20 @@ impl PeekMq {
                 t!("detail.tab.bindings", count = d.bindings.len()).to_string(),
             ),
         ];
-        let selected = tabs
-            .iter()
-            .position(|(t, _)| *t == self.detail_tab)
-            .unwrap_or(0);
+        if has_replicas(&d.kind) {
+            tabs.push((
+                DetailTab::Replicas,
+                t!("detail.tab.replicas", count = d.members.len()).to_string(),
+            ));
+        }
+        // A tab the queue does not have (Replicas on a classic queue) falls
+        // back to the overview.
+        let current = match tabs.iter().any(|(t, _)| *t == self.detail_tab) {
+            true => self.detail_tab,
+            false => DetailTab::Overview,
+        };
+        let order: Vec<DetailTab> = tabs.iter().map(|(t, _)| *t).collect();
+        let selected = tabs.iter().position(|(t, _)| *t == current).unwrap_or(0);
         let view = cx.entity().downgrade();
         let bar = TabBar::new("detail-tabs")
             .underline()
@@ -143,24 +154,21 @@ impl PeekMq {
             .px_2()
             .selected_index(selected)
             .on_click(move |ix: &usize, _, cx| {
-                let tab = [
-                    DetailTab::Overview,
-                    DetailTab::Messages,
-                    DetailTab::Consumers,
-                    DetailTab::Bindings,
-                ][*ix];
+                let tab = order[*ix];
                 let _ = view.update(cx, |this, cx| {
                     this.detail_tab = tab;
+                    this.load_replicas(cx);
                     cx.notify();
                 });
             })
             .children(tabs.into_iter().map(|(_, label)| Tab::new().label(label)));
 
-        let content = match self.detail_tab {
+        let content = match current {
             DetailTab::Overview => overview(d, cx),
             DetailTab::Consumers => consumers(d, cx),
             DetailTab::Messages => self.render_messages_tab(cx),
             DetailTab::Bindings => bindings(d, cx),
+            DetailTab::Replicas => self.render_replicas_tab(cx),
         };
 
         v_flex()
