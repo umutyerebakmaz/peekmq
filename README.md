@@ -23,7 +23,8 @@ are closed source and paid. PeekMQ aims to be the free, open alternative.
 - [x] Light and dark themes, adjustable refresh interval
 - [ ] Saved connections, passwords in the OS keychain
 - [ ] Exchanges, bindings and a routing graph
-- [ ] Peek at messages without consuming them
+- [x] Peek at stream queues without consuming them (from the first message, the latest or an offset); JSON, text and hex views
+- [ ] Peek at classic and quorum queues without consuming them (temporary queue bound to the exchange)
 - [ ] Dead-letter queues: inspect, filter, republish with throttling
 - [ ] Publish messages, move and replay
 - [ ] Multiple clusters side by side

@@ -3,6 +3,7 @@
 mod binding_form;
 mod detail_panel;
 mod form;
+mod message_view;
 mod messages;
 mod move_form;
 mod new_queue;
@@ -26,7 +27,9 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use peekmq_core::{ConnectionProfile, CoreError, QueueDetail, QueueKey, ReadMessage, Snapshot};
+use peekmq_core::{ConnectionProfile, CoreError, QueueDetail, QueueKey, Snapshot};
+
+use message_view::MessageView;
 
 use crate::i18n::Language;
 use crate::metrics::{self, Histories};
@@ -120,12 +123,21 @@ enum DetailTab {
     Bindings,
 }
 
-/// The Messages tab: what the last "Get messages" returned.
+/// The Messages tab: what the last read (stream peek or "Get messages")
+/// returned.
 enum MessagesState {
     Idle,
     Loading,
-    Ready(Vec<ReadMessage>),
+    Ready(Vec<MessageView>),
     Failed(String),
+}
+
+/// Where a stream peek starts.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PeekFrom {
+    First,
+    Last,
+    Offset,
 }
 
 /// Emitted by a dialog's form when it is done: the dialog closes and the
@@ -171,6 +183,9 @@ pub struct PeekMq {
     messages: MessagesState,
     /// How many messages "Get messages" reads.
     get_count: Entity<InputState>,
+    peek_from: PeekFrom,
+    /// The offset a stream peek starts at, for [`PeekFrom::Offset`].
+    peek_offset: Entity<InputState>,
     _messages_load: Option<Task<()>>,
     _poll: Option<Task<()>>,
     _detail_load: Option<Task<()>>,
@@ -202,6 +217,12 @@ impl PeekMq {
         let get_count = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value("5")
+                .validate(|text, _| text.chars().all(|c| c.is_ascii_digit()))
+        });
+
+        let peek_offset = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value("0")
                 .validate(|text, _| text.chars().all(|c| c.is_ascii_digit()))
         });
 
@@ -246,6 +267,8 @@ impl PeekMq {
             detail_tab: DetailTab::Overview,
             messages: MessagesState::Idle,
             get_count,
+            peek_from: PeekFrom::First,
+            peek_offset,
             _messages_load: None,
             _poll: None,
             _detail_load: None,

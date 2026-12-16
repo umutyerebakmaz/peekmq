@@ -11,22 +11,20 @@ use gpui_kit::component::{
     h_flex,
     input::Input,
     notification::Notification,
-    tag::Tag,
     v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use peekmq_core::{
-    BindingInfo, CoreError, MAX_GET, PayloadEncoding, QueueKey, ReadMessage, TRUNCATE_BYTES,
-};
+use peekmq_core::{AmqpOptions, BindingInfo, CoreError, MAX_GET, MAX_PEEK, QueueKey, StreamStart};
 use rust_i18n::t;
 
 use super::binding_form::BindingForm;
+use super::message_view::{MessageView, message_card};
 use super::move_form::MoveForm;
 use super::publish_form::PublishForm;
-use super::{DetailState, FormDone, MessagesState, PeekMq};
+use super::{DetailState, FormDone, MessagesState, PeekFrom, PeekMq};
 use crate::i18n::message_error_text;
-use crate::{error_text, format, runtime};
+use crate::{error_text, runtime};
 
 impl PeekMq {
     /// Opens `form` in a dialog; when it reports done, closes the dialog,
@@ -233,7 +231,9 @@ impl PeekMq {
                     return;
                 }
                 this.messages = match result {
-                    Ok(messages) => MessagesState::Ready(messages),
+                    Ok(messages) => {
+                        MessagesState::Ready(messages.iter().map(MessageView::from_read).collect())
+                    }
                     Err(err) => MessagesState::Failed(error_text(&err)),
                 };
                 this.start_polling(cx);
@@ -241,41 +241,175 @@ impl PeekMq {
         }));
     }
 
+    fn selected_is_stream(&self) -> bool {
+        matches!(&self.detail, DetailState::Ready(d) if d.kind == "stream")
+    }
+
+    /// Reads a stream from the chosen offset. Streams keep their messages,
+    /// so this changes nothing and needs no confirmation.
+    fn peek_messages(&mut self, cx: &mut Context<Self>) {
+        let (Some(profile), Some(key)) = (self.profile.clone(), self.selected.clone()) else {
+            return;
+        };
+        let count = self
+            .get_count
+            .read(cx)
+            .value()
+            .trim()
+            .parse::<usize>()
+            .unwrap_or(0);
+        if !(1..=MAX_PEEK).contains(&count) {
+            self.messages = MessagesState::Failed(t!("get.error.count", max = MAX_PEEK).into());
+            cx.notify();
+            return;
+        }
+        let start = match self.peek_from {
+            PeekFrom::First => StreamStart::First,
+            PeekFrom::Last => StreamStart::Last,
+            PeekFrom::Offset => match self.peek_offset.read(cx).value().trim().parse::<u64>() {
+                Ok(offset) => StreamStart::Offset(offset),
+                Err(_) => {
+                    self.messages = MessagesState::Failed(t!("peek.error.offset").into());
+                    cx.notify();
+                    return;
+                }
+            },
+        };
+        self.messages = MessagesState::Loading;
+        cx.notify();
+        self._messages_load = Some(cx.spawn(async move |this, cx| {
+            let request = key.clone();
+            let result = runtime()
+                .spawn(async move {
+                    peekmq_core::peek_stream(
+                        &profile,
+                        &request,
+                        start,
+                        count,
+                        AmqpOptions::default(),
+                    )
+                    .await
+                })
+                .await
+                .unwrap_or_else(|join| {
+                    Err(CoreError::Http(t!("error.task", reason = join).into()))
+                });
+            let _ = this.update(cx, |this, cx| {
+                if this.selected.as_ref() != Some(&key) {
+                    return;
+                }
+                this.messages = match result {
+                    Ok(messages) => {
+                        MessagesState::Ready(messages.iter().map(MessageView::from_peek).collect())
+                    }
+                    Err(err) => MessagesState::Failed(error_text(&err)),
+                };
+                cx.notify();
+            });
+        }));
+    }
+
     pub(super) fn render_messages_tab(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let loading = matches!(self.messages, MessagesState::Loading);
-        let controls = h_flex()
-            .gap_2()
-            .items_center()
-            .child(
-                Button::new("publish-message")
-                    .label(t!("publish.open"))
-                    .small()
-                    .primary()
-                    .on_click(cx.listener(|this, _, window, cx| this.open_publish(window, cx))),
-            )
-            .child(div().flex_1())
-            .child(
-                div().w(px(56.)).child(
-                    Input::new(&self.get_count)
-                        .small()
-                        .aria_label(t!("get.count")),
-                ),
-            )
-            .child(
-                Button::new("get-messages")
-                    .label(t!("get.open"))
-                    .small()
-                    .warning()
-                    .loading(loading)
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.confirm_get_messages(window, cx)),
-                    ),
-            );
+        let stream = self.selected_is_stream();
+        let publish = Button::new("publish-message")
+            .label(t!("publish.open"))
+            .small()
+            .primary()
+            .on_click(cx.listener(|this, _, window, cx| this.open_publish(window, cx)));
+        let count = div().w(px(56.)).child(
+            Input::new(&self.get_count)
+                .small()
+                .aria_label(t!("get.count")),
+        );
 
-        let warning = Alert::warning("get-warning", t!("get.warning").to_string())
-            .title(t!("get.warning_title"))
-            .small();
+        let (controls, notice): (AnyElement, _) = if stream {
+            let from = |id: &'static str, label: String, choice: PeekFrom| {
+                let button = Button::new(id).label(label).small();
+                let button = if self.peek_from == choice {
+                    button.primary()
+                } else {
+                    button.ghost()
+                };
+                button.on_click(cx.listener(move |this, _, _, cx| {
+                    this.peek_from = choice;
+                    cx.notify();
+                }))
+            };
+            let start = h_flex()
+                .gap_1()
+                .items_center()
+                .child(from(
+                    "peek-first",
+                    t!("peek.from_first").into(),
+                    PeekFrom::First,
+                ))
+                .child(from(
+                    "peek-last",
+                    t!("peek.from_last").into(),
+                    PeekFrom::Last,
+                ))
+                .child(from(
+                    "peek-offset",
+                    t!("peek.from_offset").into(),
+                    PeekFrom::Offset,
+                ))
+                .when(self.peek_from == PeekFrom::Offset, |this| {
+                    this.child(
+                        div().w(px(96.)).child(
+                            Input::new(&self.peek_offset)
+                                .small()
+                                .aria_label(t!("peek.offset")),
+                        ),
+                    )
+                });
+            let controls = v_flex()
+                .gap_2()
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(publish)
+                        .child(div().flex_1())
+                        .child(count)
+                        .child(
+                            Button::new("peek-messages")
+                                .label(t!("peek.open"))
+                                .small()
+                                .primary()
+                                .loading(loading)
+                                .on_click(cx.listener(|this, _, _, cx| this.peek_messages(cx))),
+                        ),
+                )
+                .child(start);
+            let notice = Alert::info("peek-info", t!("peek.info").to_string())
+                .title(t!("peek.info_title"))
+                .small();
+            (controls.into_any_element(), notice)
+        } else {
+            let controls =
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(publish)
+                    .child(div().flex_1())
+                    .child(count)
+                    .child(
+                        Button::new("get-messages")
+                            .label(t!("get.open"))
+                            .small()
+                            .warning()
+                            .loading(loading)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.confirm_get_messages(window, cx)
+                            })),
+                    );
+            let notice = Alert::warning("get-warning", t!("get.warning").to_string())
+                .title(t!("get.warning_title"))
+                .small();
+            (controls.into_any_element(), notice)
+        };
 
         let body: AnyElement = match &self.messages {
             MessagesState::Idle => muted(&t!("get.idle"), cx),
@@ -285,7 +419,13 @@ impl PeekMq {
                 .text_color(theme.danger)
                 .child(err.clone())
                 .into_any_element(),
-            MessagesState::Ready(messages) if messages.is_empty() => muted(&t!("get.empty"), cx),
+            MessagesState::Ready(messages) if messages.is_empty() => {
+                if stream {
+                    muted(&t!("peek.empty"), cx)
+                } else {
+                    muted(&t!("get.empty"), cx)
+                }
+            }
             MessagesState::Ready(messages) => v_flex()
                 .gap_2()
                 .children(
@@ -300,7 +440,7 @@ impl PeekMq {
         v_flex()
             .gap_3()
             .child(controls)
-            .child(warning)
+            .child(notice)
             .child(body)
             .into_any_element()
     }
@@ -312,100 +452,4 @@ fn muted(text: &str, cx: &App) -> AnyElement {
         .text_color(cx.theme().muted_foreground)
         .child(text.to_string())
         .into_any_element()
-}
-
-fn message_card(ix: usize, m: &ReadMessage, cx: &App) -> impl IntoElement {
-    let theme = cx.theme();
-    let exchange = if m.exchange.is_empty() {
-        t!("common.default_exchange").to_string()
-    } else {
-        m.exchange.clone()
-    };
-    let meta = |label: String, value: String| {
-        h_flex()
-            .gap_2()
-            .text_xs()
-            .child(
-                div()
-                    .flex_none()
-                    .text_color(theme.muted_foreground)
-                    .child(label),
-            )
-            .child(div().min_w_0().child(value))
-    };
-
-    v_flex()
-        .p_3()
-        .gap_1p5()
-        .rounded_md()
-        .border_1()
-        .border_color(theme.border)
-        .child(
-            h_flex()
-                .gap_1()
-                .items_center()
-                .child(
-                    div()
-                        .text_sm()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(format!("#{}", ix + 1)),
-                )
-                .child(div().flex_1())
-                .when(m.encoding == PayloadEncoding::Base64, |this| {
-                    this.child(
-                        Tag::secondary()
-                            .xsmall()
-                            .child(t!("get.binary").to_string()),
-                    )
-                })
-                .when(m.redelivered, |this| {
-                    this.child(
-                        Tag::warning()
-                            .xsmall()
-                            .child(t!("get.redelivered").to_string()),
-                    )
-                })
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(format::bytes(m.payload_bytes)),
-                ),
-        )
-        .child(
-            div()
-                .p_2()
-                .rounded_sm()
-                .bg(theme.secondary.opacity(0.5))
-                .font_family(theme.mono_font_family.clone())
-                .text_xs()
-                .max_h(px(180.))
-                .overflow_hidden()
-                .child(if m.payload.is_empty() {
-                    t!("get.empty_body").to_string()
-                } else {
-                    m.payload.clone()
-                }),
-        )
-        .when(m.truncated(), |this| {
-            this.child(div().text_xs().text_color(theme.warning).child(t!(
-                "get.truncated",
-                size = format::bytes(TRUNCATE_BYTES as u64)
-            )))
-        })
-        .child(meta(t!("get.exchange").into(), exchange))
-        .child(meta(
-            t!("publish.routing_key").into(),
-            m.routing_key.clone(),
-        ))
-        .children(
-            m.properties
-                .iter()
-                .map(|(name, value)| meta(name.clone(), value.clone())),
-        )
-        .children(
-            m.headers
-                .iter()
-                .map(|(name, value)| meta(format!("{} {name}", t!("get.header")), value.clone())),
-        )
 }
