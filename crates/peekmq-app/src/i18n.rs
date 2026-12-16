@@ -4,8 +4,9 @@
 //! `rust_i18n` locale, so switching here switches those too where it has them.
 
 use peekmq_core::{
-    ArgumentUnit, BindingInputError, CoreError, ExchangeInputError, FeatureDetail, MAX_GET,
-    MessageInputError, MoveInputError, QueueInputError, QueueType,
+    ArgumentUnit, BindingInputError, CloseReasonError, CoreError, ExchangeInputError,
+    FeatureDetail, MAX_GET, MAX_REASON, MessageInputError, MoveInputError, QueueInputError,
+    QueueType,
 };
 use rust_i18n::t;
 
@@ -91,6 +92,9 @@ pub fn error_text(err: &CoreError) -> String {
         CoreError::Amqp(reason) => t!("error.amqp", reason = reason).into(),
         CoreError::NotAStream(kind) => t!("peek.error.not_stream", kind = kind).into(),
         CoreError::Exchange(err) => exchange_error_text(*err),
+        CoreError::CloseReason(err) => close_reason_text(*err),
+        CoreError::ConnectionMissing(_) => t!("connection.missing").into(),
+        CoreError::ChannelMissing(_) => t!("channel.missing").into(),
         CoreError::ExchangeExists(key) => {
             t!("error.exchange_exists", name = key.name, vhost = key.vhost).into()
         }
@@ -99,6 +103,14 @@ pub fn error_text(err: &CoreError) -> String {
         }
         CoreError::NothingToTap => t!("error.nothing_to_tap").into(),
     }
+}
+
+pub fn close_reason_text(err: CloseReasonError) -> String {
+    match err {
+        CloseReasonError::NotAscii => t!("close.error.ascii"),
+        CloseReasonError::TooLong => t!("close.error.too_long", max = MAX_REASON),
+    }
+    .into()
 }
 
 pub fn exchange_error_text(err: ExchangeInputError) -> String {

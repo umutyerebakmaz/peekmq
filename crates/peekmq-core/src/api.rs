@@ -96,6 +96,24 @@ impl<'a> Api<'a> {
             .map(drop)
     }
 
+    /// `DELETE` with an `X-Reason` header, which the broker passes on (used
+    /// when closing a connection). Callers send printable ASCII only;
+    /// control characters are dropped as a last guard.
+    pub(crate) async fn delete_with_reason(
+        &self,
+        path: &str,
+        reason: Option<&str>,
+    ) -> Result<(), CoreError> {
+        let mut request = self.request(reqwest::Method::DELETE, path);
+        if let Some(reason) = reason {
+            let clean: String = reason.chars().filter(|c| !c.is_control()).collect();
+            if let Ok(value) = reqwest::header::HeaderValue::from_bytes(clean.as_bytes()) {
+                request = request.header("X-Reason", value);
+            }
+        }
+        self.send(request).await.map(drop)
+    }
+
     pub(crate) async fn delete(&self, path: &str) -> Result<(), CoreError> {
         self.send(self.request(reqwest::Method::DELETE, path))
             .await

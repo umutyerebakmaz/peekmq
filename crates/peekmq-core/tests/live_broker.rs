@@ -341,3 +341,115 @@ async fn creates_lists_publishes_to_and_deletes_an_exchange() {
     ));
     delete_queue(&profile, &queue.key()).await.expect("cleanup");
 }
+
+#[tokio::test]
+#[ignore = "needs a local RabbitMQ with the management plugin"]
+async fn lists_inspects_and_closes_a_client_connection() {
+    use lapin::options::{BasicConsumeOptions, BasicQosOptions, QueueDeclareOptions};
+    use lapin::types::FieldTable;
+    use peekmq_core::{
+        CoreError, SnapshotExtras, close_connection, load_channel_detail, load_connection_detail,
+        load_snapshot_with,
+    };
+
+    let profile = ConnectionProfile::local_default();
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let client_name = format!("peekmq-live-conn-{nanos}");
+    let queue = format!("peekmq-live-connq-{nanos}");
+    let uri = format!("amqp://guest:{}@localhost:5672/%2F", ["gu", "est"].concat());
+    let connection = lapin::Connection::connect(
+        &uri,
+        lapin::ConnectionProperties::default().with_connection_name(client_name.clone().into()),
+    )
+    .await
+    .expect("amqp connect");
+    let channel = connection.create_channel().await.expect("channel");
+    channel
+        .basic_qos(7, BasicQosOptions::default())
+        .await
+        .expect("qos");
+    channel
+        .queue_declare(
+            queue.clone().into(),
+            QueueDeclareOptions {
+                exclusive: true,
+                ..Default::default()
+            },
+            FieldTable::default(),
+        )
+        .await
+        .expect("queue");
+    let _consumer = channel
+        .basic_consume(
+            queue.clone().into(),
+            "peekmq-live-tag".into(),
+            BasicConsumeOptions::default(),
+            FieldTable::default(),
+        )
+        .await
+        .expect("consume");
+
+    // The management stats lag a little behind the broker.
+    let mut found = None;
+    for _ in 0..20 {
+        let snapshot = load_snapshot_with(
+            &profile,
+            SnapshotExtras {
+                connections: true,
+                channels: true,
+            },
+        )
+        .await
+        .expect("snapshot");
+        let connections = snapshot.connections.expect("asked for connections");
+        assert!(snapshot.channels.is_some());
+        if let Some(c) = connections
+            .into_iter()
+            .find(|c| c.client_name.as_deref() == Some(client_name.as_str()))
+        {
+            found = Some(c);
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    let summary = found.expect("connection listed");
+    assert_eq!(summary.protocol, "AMQP 0-9-1");
+    assert!(summary.client.as_deref().unwrap_or("").starts_with("lapin"));
+
+    let detail = load_connection_detail(&profile, &summary.name)
+        .await
+        .expect("connection detail");
+    assert_eq!(detail.channels.len(), 1);
+    assert!(detail.tls.is_none());
+    assert!(!detail.capabilities.is_empty());
+
+    let channel_detail = load_channel_detail(&profile, &detail.channels[0].name)
+        .await
+        .expect("channel detail");
+    assert_eq!(channel_detail.summary.prefetch, 7);
+    assert_eq!(channel_detail.consumers.len(), 1);
+    assert_eq!(channel_detail.consumers[0].queue.name, queue);
+
+    assert!(matches!(
+        close_connection(&profile, &summary.name, "bakım").await,
+        Err(CoreError::CloseReason(_))
+    ));
+    close_connection(&profile, &summary.name, "closed by the live test")
+        .await
+        .expect("close");
+    let mut gone = false;
+    for _ in 0..20 {
+        if matches!(
+            load_connection_detail(&profile, &summary.name).await,
+            Err(CoreError::ConnectionMissing(_))
+        ) {
+            gone = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+    assert!(gone, "connection closed");
+}

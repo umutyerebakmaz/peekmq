@@ -1,6 +1,7 @@
 //! PeekMQ desktop app.
 
 mod app;
+mod client_tables;
 mod exchange_table;
 mod format;
 mod i18n;
