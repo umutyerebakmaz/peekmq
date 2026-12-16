@@ -8,7 +8,8 @@ use peekmq_core::{CoreError, QueueKey};
 
 use super::new_queue::{NewQueueForm, QueueCreated};
 use super::{DetailState, PeekMq};
-use crate::{format, runtime};
+use crate::{error_text, format, runtime};
+use rust_i18n::t;
 
 #[derive(Clone, Copy)]
 enum QueueAction {
@@ -36,7 +37,7 @@ impl PeekMq {
                     cx.subscribe_in(&form, window, |this, _, QueueCreated(key), window, cx| {
                         window.close_dialog(cx);
                         window.push_notification(
-                            Notification::success(format!("Queue \"{}\" created.", key.name)),
+                            Notification::success(t!("queue.created", name = key.name)),
                             cx,
                         );
                         this.select_queue(key.clone(), cx);
@@ -45,7 +46,10 @@ impl PeekMq {
                 // Replaced by the next dialog; dropped with the view.
                 this._form_events = Some(subscription);
                 window.open_dialog(cx, move |dialog, _, _| {
-                    dialog.title("New queue").w(px(520.)).child(form.clone())
+                    dialog
+                        .title(t!("queue.new"))
+                        .w(px(520.))
+                        .child(form.clone())
                 });
             });
         })
@@ -71,32 +75,33 @@ impl PeekMq {
 
         let (title, description, ok) = match action {
             QueueAction::Purge => (
-                format!("Purge \"{}\"?", key.name),
+                t!("purge.title", name = key.name).to_string(),
                 format!(
-                    "{ready} ready messages will be removed permanently.{}",
+                    "{}{}",
+                    t!("purge.description", count = ready),
                     if unacked > 0 {
                         format!(
-                            " {} unacknowledged messages stay with their consumers.",
-                            format::count(unacked)
+                            " {}",
+                            t!("purge.unacked_stay", count = format::count(unacked))
                         )
                     } else {
                         String::new()
                     }
                 ),
-                "Purge messages",
+                t!("purge.ok").to_string(),
             ),
             QueueAction::Delete => (
-                format!("Delete \"{}\"?", key.name),
+                t!("delete.title", name = key.name).to_string(),
                 format!(
-                    "The queue, its bindings and all {} messages will be deleted permanently.{}",
-                    format::count(detail.messages),
+                    "{}{}",
+                    t!("delete.description", count = format::count(detail.messages)),
                     if consumers > 0 {
-                        format!(" {consumers} consumers will be cancelled.")
+                        format!(" {}", t!("delete.consumers_cancelled", count = consumers))
                     } else {
                         String::new()
                     }
                 ),
-                "Delete queue",
+                t!("delete.ok").to_string(),
             ),
         };
 
@@ -107,9 +112,9 @@ impl PeekMq {
             alert
                 .title(title.clone())
                 .description(description.clone())
-                .ok_text(ok)
+                .ok_text(ok.clone())
                 .ok_variant(ButtonVariant::Danger)
-                .cancel_text("Cancel")
+                .cancel_text(t!("common.cancel"))
                 .on_ok(move |_, window, cx| {
                     let key = key.clone();
                     let _ = view.update(cx, |this, cx| this.run(action, key, window, cx));
@@ -139,20 +144,20 @@ impl PeekMq {
                 })
                 .await
                 .unwrap_or_else(|join| {
-                    Err(CoreError::Http(format!("background task failed: {join}")))
+                    Err(CoreError::Http(t!("error.task", reason = join).into()))
                 });
             let _ = this.update_in(cx, |this, window, cx| {
                 let note = match (&result, action) {
                     (Ok(()), QueueAction::Purge) => {
-                        Notification::success(format!("Purged \"{}\".", key.name))
+                        Notification::success(t!("purge.done", name = key.name))
                     }
                     (Ok(()), QueueAction::Delete) => {
                         if this.selected.as_ref() == Some(&key) {
                             this.close_detail(cx);
                         }
-                        Notification::success(format!("Deleted \"{}\".", key.name))
+                        Notification::success(t!("delete.done", name = key.name))
                     }
-                    (Err(err), _) => Notification::error(err.to_string()),
+                    (Err(err), _) => Notification::error(error_text(err)),
                 };
                 window.push_notification(note, cx);
                 this.start_polling(cx);

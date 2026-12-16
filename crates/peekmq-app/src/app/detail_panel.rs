@@ -14,6 +14,7 @@ use peekmq_core::{QueueDetail, QueueHealth};
 
 use super::{DetailState, DetailTab, PeekMq};
 use crate::format;
+use rust_i18n::t;
 
 const PANEL_WIDTH: f32 = 440.;
 
@@ -45,7 +46,7 @@ impl PeekMq {
                         div()
                             .text_xs()
                             .text_color(muted)
-                            .child(format!("vhost {}", key.vhost)),
+                            .child(t!("detail.vhost", vhost = key.vhost)),
                     ),
             )
             .child(
@@ -58,8 +59,8 @@ impl PeekMq {
                                 Button::new("purge-queue")
                                     .outline()
                                     .xsmall()
-                                    .label("Purge")
-                                    .tooltip("Remove every ready message")
+                                    .label(t!("detail.purge"))
+                                    .tooltip(t!("detail.purge_tooltip"))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.confirm_purge(window, cx)
                                     })),
@@ -68,8 +69,8 @@ impl PeekMq {
                                 Button::new("delete-queue")
                                     .danger()
                                     .xsmall()
-                                    .label("Delete")
-                                    .tooltip("Delete the queue and its messages")
+                                    .label(t!("detail.delete"))
+                                    .tooltip(t!("detail.delete_tooltip"))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.confirm_delete(window, cx)
                                     })),
@@ -80,15 +81,15 @@ impl PeekMq {
                             .ghost()
                             .xsmall()
                             .label("✕")
-                            .tooltip("Close (Esc)")
+                            .tooltip(t!("detail.close"))
                             .on_click(cx.listener(|this, _, _, cx| this.close_detail(cx))),
                     ),
             );
 
         let body: AnyElement = match &self.detail {
-            DetailState::Loading => message("Loading…", cx),
-            DetailState::Failed(err) => message(&format!("Could not load the queue: {err}"), cx),
-            DetailState::Missing => message("This queue no longer exists.", cx),
+            DetailState::Loading => message(&t!("detail.loading"), cx),
+            DetailState::Failed(err) => message(&t!("detail.load_failed", reason = err), cx),
+            DetailState::Missing => message(&t!("detail.missing"), cx),
             DetailState::Ready(detail) => self.render_detail_body(detail, cx),
         };
 
@@ -110,14 +111,14 @@ impl PeekMq {
 
     fn render_detail_body(&self, d: &QueueDetail, cx: &mut Context<Self>) -> AnyElement {
         let tabs = [
-            (DetailTab::Overview, "Overview".to_string()),
+            (DetailTab::Overview, t!("detail.tab.overview").to_string()),
             (
                 DetailTab::Consumers,
-                format!("Consumers {}", d.consumers.len()),
+                t!("detail.tab.consumers", count = d.consumers.len()).to_string(),
             ),
             (
                 DetailTab::Bindings,
-                format!("Bindings {}", d.bindings.len()),
+                t!("detail.tab.bindings", count = d.bindings.len()).to_string(),
             ),
         ];
         let selected = tabs
@@ -246,7 +247,7 @@ fn overview(d: &QueueDetail, cx: &App) -> AnyElement {
 
     let mut details: Vec<(String, AnyElement)> = vec![
         (
-            "State".into(),
+            t!("detail.state").into(),
             h_flex()
                 .gap_2()
                 .items_center()
@@ -255,27 +256,34 @@ fn overview(d: &QueueDetail, cx: &App) -> AnyElement {
                 .child(d.state.clone())
                 .into_any_element(),
         ),
-        ("Type".into(), text(d.kind.clone())),
-        ("Node".into(), text(d.node.clone())),
+        (t!("detail.type").into(), text(d.kind.clone())),
+        (t!("detail.node").into(), text(d.node.clone())),
     ];
     if let Some(leader) = &d.leader {
-        details.push(("Leader".into(), text(leader.clone())));
+        details.push((t!("detail.leader").into(), text(leader.clone())));
     }
     if !d.members.is_empty() {
-        details.push(("Members".into(), text(d.members.join(", "))));
-    }
-    details.push(("Message bytes".into(), text(format::bytes(d.message_bytes))));
-    details.push(("Memory".into(), text(format::bytes(d.memory))));
-    if let Some(idle) = &d.idle_since {
-        details.push(("Idle since".into(), text(idle.clone())));
+        details.push((t!("detail.members").into(), text(d.members.join(", "))));
     }
     details.push((
-        "Policy".into(),
-        text(d.policy.clone().unwrap_or_else(|| "none".into())),
+        t!("detail.message_bytes").into(),
+        text(format::bytes(d.message_bytes)),
+    ));
+    details.push((t!("detail.memory").into(), text(format::bytes(d.memory))));
+    if let Some(idle) = &d.idle_since {
+        details.push((t!("detail.idle_since").into(), text(idle.clone())));
+    }
+    details.push((
+        t!("detail.policy").into(),
+        text(
+            d.policy
+                .clone()
+                .unwrap_or_else(|| t!("detail.no_policy").into()),
+        ),
     ));
     if !d.features.is_empty() {
         details.push((
-            "Features".into(),
+            t!("detail.features").into(),
             h_flex()
                 .gap_1()
                 .flex_wrap()
@@ -302,26 +310,34 @@ fn overview(d: &QueueDetail, cx: &App) -> AnyElement {
             h_flex()
                 .gap_2()
                 .flex_wrap()
-                .child(stat("Messages", format::count(d.messages), cx))
-                .child(stat("Ready", format::count(d.ready), cx))
-                .child(stat("Unacked", format::count(d.unacked), cx)),
+                .child(stat(&t!("detail.messages"), format::count(d.messages), cx))
+                .child(stat(&t!("detail.ready"), format::count(d.ready), cx))
+                .child(stat(&t!("detail.unacked"), format::count(d.unacked), cx)),
         )
         .child(
             h_flex()
                 .gap_2()
                 .flex_wrap()
-                .child(stat("Publish/s", format::rate(d.publish_rate), cx))
-                .child(stat("Deliver/s", format::rate(d.deliver_rate), cx))
-                .child(stat("Ack/s", format::rate(d.ack_rate), cx)),
+                .child(stat(
+                    &t!("detail.publish_rate"),
+                    format::rate(d.publish_rate),
+                    cx,
+                ))
+                .child(stat(
+                    &t!("detail.deliver_rate"),
+                    format::rate(d.deliver_rate),
+                    cx,
+                ))
+                .child(stat(&t!("detail.ack_rate"), format::rate(d.ack_rate), cx)),
         )
-        .child(section_title("Details", cx))
+        .child(section_title(&t!("detail.section.details"), cx))
         .child(rows(details, cx))
         .when(!d.arguments.is_empty(), |this| {
-            this.child(section_title("Arguments", cx))
+            this.child(section_title(&t!("detail.section.arguments"), cx))
                 .child(rows(as_rows(&d.arguments), cx))
         })
         .when(!d.effective_policy.is_empty(), |this| {
-            this.child(section_title("Effective policy", cx))
+            this.child(section_title(&t!("detail.section.effective_policy"), cx))
                 .child(rows(as_rows(&d.effective_policy), cx))
         })
         .into_any_element()
@@ -329,25 +345,22 @@ fn overview(d: &QueueDetail, cx: &App) -> AnyElement {
 
 fn consumers(d: &QueueDetail, cx: &App) -> AnyElement {
     if d.consumers.is_empty() {
-        return message(
-            "No consumers. Messages wait in the queue until one subscribes.",
-            cx,
-        );
+        return message(&t!("detail.no_consumers"), cx);
     }
     let theme = cx.theme();
     v_flex()
         .gap_2()
         .children(d.consumers.iter().map(|c| {
             let mut flags = vec![if c.ack_required {
-                "manual ack"
+                t!("consumer.manual_ack")
             } else {
-                "auto ack"
+                t!("consumer.auto_ack")
             }];
             if !c.active {
-                flags.push("waiting");
+                flags.push(t!("consumer.waiting"));
             }
             if c.exclusive {
-                flags.push("exclusive");
+                flags.push(t!("consumer.exclusive"));
             }
             v_flex()
                 .p_3()
@@ -372,7 +385,7 @@ fn consumers(d: &QueueDetail, cx: &App) -> AnyElement {
                                 .flex_none()
                                 .text_xs()
                                 .text_color(theme.muted_foreground)
-                                .child(format!("prefetch {}", c.prefetch)),
+                                .child(t!("consumer.prefetch", count = c.prefetch)),
                         ),
                 )
                 .child(
@@ -385,7 +398,7 @@ fn consumers(d: &QueueDetail, cx: &App) -> AnyElement {
                     h_flex().gap_1().children(
                         flags
                             .into_iter()
-                            .map(|f| Tag::secondary().xsmall().child(f)),
+                            .map(|f| Tag::secondary().xsmall().child(f.to_string())),
                     ),
                 )
         }))
@@ -398,7 +411,7 @@ fn bindings(d: &QueueDetail, cx: &App) -> AnyElement {
         .gap_2()
         .children(d.bindings.iter().map(|b| {
             let source = if b.is_default_exchange() {
-                "(default exchange)".to_string()
+                t!("common.default_exchange").to_string()
             } else {
                 b.source.clone()
             };
@@ -412,16 +425,24 @@ fn bindings(d: &QueueDetail, cx: &App) -> AnyElement {
                     h_flex()
                         .gap_2()
                         .text_sm()
-                        .child(div().text_color(theme.muted_foreground).child("from"))
+                        .child(
+                            div()
+                                .text_color(theme.muted_foreground)
+                                .child(t!("binding.from")),
+                        )
                         .child(div().font_weight(FontWeight::MEDIUM).child(source)),
                 )
                 .child(
                     h_flex()
                         .gap_2()
                         .text_sm()
-                        .child(div().text_color(theme.muted_foreground).child("key"))
+                        .child(
+                            div()
+                                .text_color(theme.muted_foreground)
+                                .child(t!("binding.key")),
+                        )
                         .child(if b.routing_key.is_empty() {
-                            "(empty)".to_string()
+                            t!("binding.empty_key").to_string()
                         } else {
                             b.routing_key.clone()
                         }),

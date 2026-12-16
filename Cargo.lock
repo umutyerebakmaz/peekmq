@@ -4971,6 +4971,8 @@ version = "0.1.0"
 dependencies = [
  "gpui-kit",
  "peekmq-core",
+ "rust-i18n",
+ "sys-locale",
  "tokio",
 ]
 

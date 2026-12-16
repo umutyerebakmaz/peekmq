@@ -33,6 +33,30 @@ impl QueueType {
     }
 }
 
+/// Why the "New queue" form cannot be sent yet. The app words these in the
+/// user's language.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum QueueInputError {
+    #[error("choose a virtual host")]
+    NoVhost,
+    #[error("enter a queue name")]
+    EmptyName,
+    #[error("queue names are at most 255 bytes long")]
+    NameTooLong,
+    #[error("names starting with \"amq.\" are reserved")]
+    ReservedName,
+    #[error("{} queues are always durable", .0.as_str())]
+    MustBeDurable(QueueType),
+    #[error("{} queues cannot be auto-delete", .0.as_str())]
+    CannotAutoDelete(QueueType),
+    #[error("streams use retention, not message TTL or max length")]
+    StreamLimits,
+    #[error("streams do not support dead lettering")]
+    StreamDeadLetter,
+    #[error("a dead letter routing key needs a dead letter exchange")]
+    RoutingKeyWithoutExchange,
+}
+
 /// What the "New queue" form collects.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewQueue {
@@ -56,42 +80,37 @@ impl NewQueue {
     }
 
     /// Checks what the broker would reject, so the form can say why up front.
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), QueueInputError> {
+        use QueueInputError as E;
         let name = self.name.trim();
         if self.vhost.is_empty() {
-            return Err("Choose a virtual host.".into());
+            return Err(E::NoVhost);
         }
         if name.is_empty() {
-            return Err("Enter a queue name.".into());
+            return Err(E::EmptyName);
         }
         if name.len() > 255 {
-            return Err("Queue names are at most 255 bytes long.".into());
+            return Err(E::NameTooLong);
         }
         if name.starts_with("amq.") {
-            return Err("Names starting with \"amq.\" are reserved by RabbitMQ.".into());
+            return Err(E::ReservedName);
         }
         if self.kind.requires_durable() && !self.durable {
-            return Err(format!("{} queues are always durable.", self.kind.as_str()));
+            return Err(E::MustBeDurable(self.kind));
         }
         if self.kind.requires_durable() && self.auto_delete {
-            return Err(format!(
-                "{} queues cannot be auto-delete.",
-                self.kind.as_str()
-            ));
+            return Err(E::CannotAutoDelete(self.kind));
         }
         if self.kind == QueueType::Stream {
             if self.message_ttl_ms.is_some() || self.max_length.is_some() {
-                return Err(
-                    "Streams use retention (max-age, max-length-bytes), not message TTL or max length."
-                        .into(),
-                );
+                return Err(E::StreamLimits);
             }
             if self.dead_letter_exchange.is_some() || self.dead_letter_routing_key.is_some() {
-                return Err("Streams do not support dead lettering.".into());
+                return Err(E::StreamDeadLetter);
             }
         }
         if self.dead_letter_routing_key.is_some() && self.dead_letter_exchange.is_none() {
-            return Err("A dead letter routing key needs a dead letter exchange.".into());
+            return Err(E::RoutingKeyWithoutExchange);
         }
         Ok(())
     }
@@ -128,15 +147,11 @@ fn queue_path(key: &QueueKey) -> String {
 /// `PUT` on an existing queue would silently succeed or fail with a
 /// confusing "inequivalent argument" error.
 pub async fn create_queue(profile: &ConnectionProfile, queue: &NewQueue) -> Result<(), CoreError> {
-    queue.validate().map_err(CoreError::Http)?;
+    queue.validate()?;
     let api = Api::new(profile)?;
     let path = queue_path(&queue.key());
     if api.exists(&path).await? {
-        return Err(CoreError::Http(format!(
-            "A queue named \"{}\" already exists in {}.",
-            queue.name.trim(),
-            queue.vhost
-        )));
+        return Err(CoreError::QueueExists(queue.key()));
     }
     api.put_json(&path, &queue.body()).await
 }

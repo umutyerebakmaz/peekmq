@@ -4,79 +4,82 @@
 
 use serde_json::{Map, Value};
 
-/// One badge, with a longer explanation for its tooltip.
+/// One badge, with what its tooltip explains. The app turns `detail` into
+/// text in the user's language.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueueFeature {
     pub label: String,
-    /// e.g. `Message TTL (x-message-ttl): 60000 ms`.
-    pub detail: String,
+    pub detail: FeatureDetail,
 }
 
 impl QueueFeature {
-    fn new(label: impl Into<String>, detail: impl Into<String>) -> Self {
+    fn new(label: impl Into<String>, detail: FeatureDetail) -> Self {
         Self {
             label: label.into(),
-            detail: detail.into(),
+            detail,
         }
     }
+}
+
+/// What a badge stands for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FeatureDetail {
+    Durable,
+    AutoDelete,
+    Exclusive,
+    /// A known `x-` argument, e.g. `x-message-ttl` = `60000` in milliseconds.
+    /// An empty `value` on `x-dead-letter-exchange` is the default exchange.
+    Argument {
+        name: &'static str,
+        value: String,
+        unit: ArgumentUnit,
+    },
+    /// Every other argument as `(name, value)`, sorted by name.
+    OtherArguments(Vec<(String, String)>),
+    Policy(String),
+    OperatorPolicy(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArgumentUnit {
+    None,
+    Milliseconds,
+    Messages,
+    Bytes,
 }
 
 /// An argument the Management UI gives its own badge.
 struct KnownArgument {
     name: &'static str,
     label: &'static str,
-    title: &'static str,
-    unit: &'static str,
+    unit: ArgumentUnit,
 }
 
-const fn known(
-    name: &'static str,
-    label: &'static str,
-    title: &'static str,
-    unit: &'static str,
-) -> KnownArgument {
-    KnownArgument {
-        name,
-        label,
-        title,
-        unit,
-    }
+const fn known(name: &'static str, label: &'static str, unit: ArgumentUnit) -> KnownArgument {
+    KnownArgument { name, label, unit }
 }
+
+use ArgumentUnit::{Bytes, Messages, Milliseconds, None as Plain};
 
 /// In display order. Arguments not listed here go into the `Args` badge.
 const KNOWN_ARGUMENTS: [KnownArgument; 17] = [
-    known("x-message-ttl", "TTL", "Message TTL", " ms"),
-    known("x-expires", "Exp", "Queue expires", " ms"),
-    known("x-max-length", "Lim", "Max length", " messages"),
-    known("x-max-length-bytes", "Lim B", "Max length", " bytes"),
-    known("x-delivery-limit", "DlL", "Delivery limit", ""),
-    known("x-overflow", "Ovfl", "Overflow behaviour", ""),
-    known("x-dead-letter-exchange", "DLX", "Dead letter exchange", ""),
-    known(
-        "x-dead-letter-routing-key",
-        "DLK",
-        "Dead letter routing key",
-        "",
-    ),
-    known("x-queue-master-locator", "ML", "Master locator", ""),
-    known("x-queue-leader-locator", "LL", "Leader locator", ""),
-    known("x-max-priority", "Pri", "Max priority", ""),
-    known(
-        "x-single-active-consumer",
-        "SAC",
-        "Single active consumer",
-        "",
-    ),
-    known(
-        "x-consumer-disconnected-timeout",
-        "CDT",
-        "Consumer disconnected timeout",
-        " ms",
-    ),
-    known("x-delayed-retry-type", "DRT", "Delayed retry type", ""),
-    known("x-delayed-retry-min", "DRm", "Delayed retry min", " ms"),
-    known("x-delayed-retry-max", "DRM", "Delayed retry max", " ms"),
-    known("x-member-placement-tag", "MPT", "Member placement tag", ""),
+    known("x-message-ttl", "TTL", Milliseconds),
+    known("x-expires", "Exp", Milliseconds),
+    known("x-max-length", "Lim", Messages),
+    known("x-max-length-bytes", "Lim B", Bytes),
+    known("x-delivery-limit", "DlL", Plain),
+    known("x-overflow", "Ovfl", Plain),
+    known("x-dead-letter-exchange", "DLX", Plain),
+    known("x-dead-letter-routing-key", "DLK", Plain),
+    known("x-queue-master-locator", "ML", Plain),
+    known("x-queue-leader-locator", "LL", Plain),
+    known("x-max-priority", "Pri", Plain),
+    known("x-single-active-consumer", "SAC", Plain),
+    known("x-consumer-disconnected-timeout", "CDT", Milliseconds),
+    known("x-delayed-retry-type", "DRT", Plain),
+    known("x-delayed-retry-min", "DRm", Milliseconds),
+    known("x-delayed-retry-max", "DRM", Milliseconds),
+    known("x-member-placement-tag", "MPT", Plain),
 ];
 
 /// Queue fields the badges are built from.
@@ -92,7 +95,6 @@ pub struct FeatureSource<'a> {
 
 fn show(value: &Value) -> String {
     match value {
-        Value::String(s) if s.is_empty() => "(default exchange)".into(),
         Value::String(s) => s.clone(),
         other => other.to_string(),
     }
@@ -103,13 +105,13 @@ fn show(value: &Value) -> String {
 pub fn queue_features(source: FeatureSource<'_>) -> Vec<QueueFeature> {
     let mut features = Vec::new();
     if source.durable {
-        features.push(QueueFeature::new("D", "Durable"));
+        features.push(QueueFeature::new("D", FeatureDetail::Durable));
     }
     if source.auto_delete {
-        features.push(QueueFeature::new("AD", "Auto-delete"));
+        features.push(QueueFeature::new("AD", FeatureDetail::AutoDelete));
     }
     if source.exclusive {
-        features.push(QueueFeature::new("Excl", "Exclusive"));
+        features.push(QueueFeature::new("Excl", FeatureDetail::Exclusive));
     }
 
     let empty = Map::new();
@@ -120,28 +122,36 @@ pub fn queue_features(source: FeatureSource<'_>) -> Vec<QueueFeature> {
             None | Some(Value::Bool(false)) => {}
             Some(value) => features.push(QueueFeature::new(
                 arg.label,
-                format!("{} ({}): {}{}", arg.title, arg.name, show(value), arg.unit),
+                FeatureDetail::Argument {
+                    name: arg.name,
+                    value: show(value),
+                    unit: arg.unit,
+                },
             )),
         }
     }
 
-    let mut others: Vec<String> = arguments
+    let mut others: Vec<(String, String)> = arguments
         .iter()
         .filter(|(name, _)| !KNOWN_ARGUMENTS.iter().any(|k| k.name == name.as_str()))
-        .map(|(name, value)| format!("{name}: {}", show(value)))
+        .map(|(name, value)| (name.clone(), show(value)))
         .collect();
     if !others.is_empty() {
         others.sort();
-        features.push(QueueFeature::new("Args", others.join("\n")));
+        features.push(QueueFeature::new(
+            "Args",
+            FeatureDetail::OtherArguments(others),
+        ));
     }
 
-    for (policy, kind) in [
-        (source.policy, "Policy"),
-        (source.operator_policy, "Operator policy"),
-    ] {
-        if let Some(name) = policy.filter(|p| !p.is_empty()) {
-            features.push(QueueFeature::new(name, format!("{kind}: {name}")));
-        }
+    if let Some(name) = source.policy.filter(|p| !p.is_empty()) {
+        features.push(QueueFeature::new(name, FeatureDetail::Policy(name.into())));
+    }
+    if let Some(name) = source.operator_policy.filter(|p| !p.is_empty()) {
+        features.push(QueueFeature::new(
+            name,
+            FeatureDetail::OperatorPolicy(name.into()),
+        ));
     }
     features
 }
@@ -178,14 +188,20 @@ mod tests {
             labels(&f),
             ["D", "Excl", "TTL", "DLX", "Pri", "Args", "ha-all"]
         );
-        assert_eq!(f[2].detail, "Message TTL (x-message-ttl): 60000 ms");
         assert_eq!(
-            f[3].detail,
-            "Dead letter exchange (x-dead-letter-exchange): dlx"
+            f[2].detail,
+            FeatureDetail::Argument {
+                name: "x-message-ttl",
+                value: "60000".into(),
+                unit: ArgumentUnit::Milliseconds
+            }
         );
         // x-queue-type is not a known argument: like the Management UI it goes into Args.
-        assert_eq!(f[5].detail, "x-queue-type: classic");
-        assert_eq!(f[6].detail, "Policy: ha-all");
+        assert_eq!(
+            f[5].detail,
+            FeatureDetail::OtherArguments(vec![("x-queue-type".into(), "classic".into())])
+        );
+        assert_eq!(f[6].detail, FeatureDetail::Policy("ha-all".into()));
     }
 
     #[test]
@@ -210,7 +226,13 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(labels(&f), ["Args"]);
-        assert_eq!(f[0].detail, "another: x\nx-custom: true");
+        assert_eq!(
+            f[0].detail,
+            FeatureDetail::OtherArguments(vec![
+                ("another".into(), "x".into()),
+                ("x-custom".into(), "true".into())
+            ])
+        );
     }
 
     #[test]
@@ -226,7 +248,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_dead_letter_exchange_reads_as_default_exchange() {
+    fn empty_dead_letter_exchange_keeps_its_empty_value() {
         let arguments = args(json!({ "x-dead-letter-exchange": "" }));
         let f = queue_features(FeatureSource {
             arguments: Some(&arguments),
@@ -234,7 +256,11 @@ mod tests {
         });
         assert_eq!(
             f[0].detail,
-            "Dead letter exchange (x-dead-letter-exchange): (default exchange)"
+            FeatureDetail::Argument {
+                name: "x-dead-letter-exchange",
+                value: String::new(),
+                unit: ArgumentUnit::None
+            }
         );
     }
 
@@ -246,7 +272,7 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(labels(&f), ["limits"]);
-        assert_eq!(f[0].detail, "Operator policy: limits");
+        assert_eq!(f[0].detail, FeatureDetail::OperatorPolicy("limits".into()));
     }
 
     #[test]

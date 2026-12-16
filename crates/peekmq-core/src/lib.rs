@@ -11,10 +11,12 @@ mod features;
 mod history;
 mod queues;
 
-pub use actions::{NewQueue, QueueType, create_queue, delete_queue, list_vhosts, purge_queue};
+pub use actions::{
+    NewQueue, QueueInputError, QueueType, create_queue, delete_queue, list_vhosts, purge_queue,
+};
 pub use cluster::ClusterSummary;
 pub use detail::{BindingInfo, ConsumerInfo, QueueDetail, QueueKey, load_queue_detail};
-pub use features::{FeatureSource, QueueFeature, queue_features};
+pub use features::{ArgumentUnit, FeatureDetail, FeatureSource, QueueFeature, queue_features};
 pub use history::MetricHistory;
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
 
@@ -60,8 +62,13 @@ pub enum CoreError {
     EmptyUrl,
     #[error("address must start with http:// or https://")]
     UnsupportedScheme,
+    /// The broker's own reason, or a transport error. Shown as is.
     #[error("{0}")]
     Http(String),
+    #[error("invalid input: {0}")]
+    Input(#[from] QueueInputError),
+    #[error("a queue named \"{}\" already exists in {}", .0.name, .0.vhost)]
+    QueueExists(QueueKey),
 }
 
 /// Normalizes what a user types into the Management API endpoint.

@@ -22,10 +22,12 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{ConnectionProfile, CoreError, QueueDetail, QueueKey, Snapshot};
 
+use crate::i18n::Language;
 use crate::metrics::{self, Histories};
 use crate::queue_table::QueueTable;
 use crate::settings::{Appearance, Refresh, Settings};
-use crate::{format, runtime};
+use crate::{error_text, format, runtime};
+use rust_i18n::t;
 
 const REPOSITORY_URL: &str = "https://github.com/umutyerebakmaz/peekmq";
 
@@ -37,7 +39,9 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("cmd-f", FocusSearch, Some("PeekMq")),
         KeyBinding::new("escape", CloseDetail, Some("PeekMq")),
     ]);
-    apply_appearance(Settings::default().appearance, None, cx);
+    let settings = Settings::default();
+    settings.language.apply();
+    apply_appearance(settings.appearance, None, cx);
 }
 
 fn apply_appearance(appearance: Appearance, window: Option<&mut Window>, cx: &mut App) {
@@ -68,15 +72,16 @@ impl Page {
         Self::About,
     ];
 
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Self::Queues => "Queues",
-            Self::Exchanges => "Exchanges",
-            Self::Connections => "Connections",
-            Self::Channels => "Channels",
-            Self::Settings => "Settings",
-            Self::About => "About",
+            Self::Queues => t!("page.queues"),
+            Self::Exchanges => t!("page.exchanges"),
+            Self::Connections => t!("page.connections"),
+            Self::Channels => t!("page.channels"),
+            Self::Settings => t!("page.settings"),
+            Self::About => t!("page.about"),
         }
+        .into()
     }
 
     fn available(self) -> bool {
@@ -141,17 +146,16 @@ impl PeekMq {
         });
         let username = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Username")
+                .placeholder(t!("connect.username"))
                 .default_value(defaults.username)
         });
         let password = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Password")
+                .placeholder(t!("connect.password"))
                 .default_value(defaults.password)
                 .masked(true)
         });
-        let search =
-            cx.new(|cx| InputState::new(window, cx).placeholder("Search queues and vhosts"));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(t!("search.placeholder")));
         let table = cx.new(|cx| TableState::new(QueueTable::default(), window, cx));
 
         let search_events = cx.subscribe(&search, |this, input, event, cx| {
@@ -236,9 +240,9 @@ impl PeekMq {
                     // Keep showing the last good data on a transient error.
                     Ok(Err(err)) => match this.detail {
                         DetailState::Ready(_) => return,
-                        _ => DetailState::Failed(err.to_string()),
+                        _ => DetailState::Failed(error_text(&err)),
                     },
-                    Err(join) => DetailState::Failed(format!("background task failed: {join}")),
+                    Err(join) => DetailState::Failed(t!("error.task", reason = join).into()),
                 };
                 cx.notify();
             });
@@ -292,7 +296,7 @@ impl PeekMq {
                     runtime().spawn(async move { peekmq_core::load_snapshot(&request).await });
                 let result = match handle.await {
                     Ok(result) => result,
-                    Err(join) => Err(CoreError::Http(format!("background task failed: {join}"))),
+                    Err(join) => Err(CoreError::Http(t!("error.task", reason = join).into())),
                 };
                 let Ok(next) = this.update(cx, |this, cx| {
                     this.apply(result, cx);
@@ -342,7 +346,7 @@ impl PeekMq {
                 self.snapshot = Some(snapshot);
                 self.link = Link::Live;
             }
-            Err(err) => self.link = Link::Failed(err.to_string()),
+            Err(err) => self.link = Link::Failed(error_text(&err)),
         }
         cx.notify();
     }
@@ -353,6 +357,23 @@ impl PeekMq {
             self.start_polling(cx);
         }
         cx.notify();
+    }
+
+    fn set_language(&mut self, language: Language, window: &mut Window, cx: &mut Context<Self>) {
+        self.settings.language = language;
+        language.apply();
+        // Inputs keep their placeholder text and the table its column titles.
+        self.search.update(cx, |input, cx| {
+            input.set_placeholder(t!("search.placeholder"), window, cx)
+        });
+        self.username.update(cx, |input, cx| {
+            input.set_placeholder(t!("connect.username"), window, cx)
+        });
+        self.password.update(cx, |input, cx| {
+            input.set_placeholder(t!("connect.password"), window, cx)
+        });
+        self.table.update(cx, |table, cx| table.refresh(cx));
+        cx.refresh_windows();
     }
 
     fn set_appearance(
@@ -393,14 +414,14 @@ impl PeekMq {
                             .cleanable(true)
                             .prefix(Icon::new(IconName::Search).small())
                             .suffix(Kbd::label("Ctrl F"))
-                            .aria_label("Search queues"),
+                            .aria_label(t!("search.aria")),
                     ),
                 )
                 .child(
                     div()
                         .text_xs()
                         .text_color(theme.muted_foreground)
-                        .child(address.unwrap_or_else(|| "Not connected".into())),
+                        .child(address.unwrap_or_else(|| t!("status.not_connected").into())),
                 ),
         )
     }
@@ -449,38 +470,42 @@ impl PeekMq {
                     div()
                         .text_lg()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("Connect to RabbitMQ"),
+                        .child(t!("connect.title")),
                 )
                 .child(
                     div()
                         .text_sm()
                         .text_color(theme.muted_foreground)
-                        .child("PeekMQ reads the broker through the Management HTTP API."),
+                        .child(t!("connect.subtitle")),
                 )
                 .child(labeled(
-                    "Management address",
-                    Input::new(&self.url).aria_label("Management address"),
+                    t!("connect.address"),
+                    Input::new(&self.url).aria_label(t!("connect.address")),
                 ))
                 .child(labeled(
-                    "Username",
-                    Input::new(&self.username).aria_label("Username"),
+                    t!("connect.username"),
+                    Input::new(&self.username).aria_label(t!("connect.username")),
                 ))
                 .child(labeled(
-                    "Password",
+                    t!("connect.password"),
                     Input::new(&self.password)
                         .mask_toggle()
-                        .aria_label("Password"),
+                        .aria_label(t!("connect.password")),
                 ))
                 .children(error.map(|err| {
                     div()
                         .text_sm()
                         .text_color(cx.theme().danger)
-                        .child(format!("Connection failed: {err}"))
+                        .child(t!("connect.failed", reason = err))
                 }))
                 .child(
                     Button::new("connect")
                         .primary()
-                        .label(if connecting { "Connecting" } else { "Connect" })
+                        .label(if connecting {
+                            t!("connect.connecting")
+                        } else {
+                            t!("connect.connect")
+                        })
                         .loading(connecting)
                         .on_click(cx.listener(|this, _, _, cx| this.connect(cx))),
                 ),
@@ -499,7 +524,7 @@ impl PeekMq {
             .child(
                 h_flex().justify_end().child(
                     Button::new("new-queue")
-                        .label("New queue")
+                        .label(t!("queue.new"))
                         .small()
                         .primary()
                         .on_click(
@@ -527,16 +552,34 @@ impl PeekMq {
     fn render_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let appearance = self.settings.appearance;
         let refresh = self.settings.refresh;
+        let language = self.settings.language;
         v_flex()
             .max_w(px(640.))
             .gap_6()
             .child(section(
-                "Appearance",
-                "Light or dark theme for the whole window.",
+                t!("settings.language"),
+                t!("settings.language_hint"),
+                h_flex()
+                    .gap_2()
+                    .children(Language::ALL.into_iter().map(|l| {
+                        Button::new(l.code())
+                            .label(l.native_name())
+                            .small()
+                            .outline()
+                            .selected(l == language)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.set_language(l, window, cx)
+                            }))
+                    })),
+                cx,
+            ))
+            .child(section(
+                t!("settings.appearance"),
+                t!("settings.appearance_hint"),
                 h_flex()
                     .gap_2()
                     .children(Appearance::ALL.into_iter().map(|a| {
-                        Button::new(a.label())
+                        Button::new(a.id())
                             .label(a.label())
                             .small()
                             .outline()
@@ -548,10 +591,10 @@ impl PeekMq {
                 cx,
             ))
             .child(section(
-                "Refresh interval",
-                "How often queues and rates are read from the broker while connected.",
+                t!("settings.refresh"),
+                t!("settings.refresh_hint"),
                 h_flex().gap_2().children(Refresh::ALL.into_iter().map(|r| {
-                    Button::new(r.label())
+                    Button::new(r.id())
                         .label(r.label())
                         .small()
                         .outline()
@@ -561,10 +604,10 @@ impl PeekMq {
                 cx,
             ))
             .child(section(
-                "Connection",
-                "Close the connection and go back to the connect form.",
+                t!("settings.connection"),
+                t!("settings.connection_hint"),
                 Button::new("disconnect")
-                    .label("Disconnect")
+                    .label(t!("settings.disconnect"))
                     .small()
                     .outline()
                     .disabled(self.profile.is_none())
@@ -575,12 +618,12 @@ impl PeekMq {
 
     fn render_about(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let version = format!("Version {}", env!("CARGO_PKG_VERSION"));
+        let version = t!("about.version_line", version = env!("CARGO_PKG_VERSION"));
         let facts = [
-            ("Version", env!("CARGO_PKG_VERSION").to_string()),
-            ("License", "Apache License 2.0".to_string()),
-            ("Copyright", "© 2026 Umut Yerebakmaz".to_string()),
-            ("Built with", "Rust and GPUI Kit".to_string()),
+            (t!("about.version"), env!("CARGO_PKG_VERSION").to_string()),
+            (t!("about.license"), "Apache License 2.0".to_string()),
+            (t!("about.copyright"), "© 2026 Umut Yerebakmaz".to_string()),
+            (t!("about.built_with"), t!("about.built_with_value").into()),
         ];
 
         h_flex().size_full().justify_center().child(
@@ -619,12 +662,7 @@ impl PeekMq {
                                 .text_color(theme.muted_foreground)
                                 .child(version),
                         )
-                        .child(
-                            div()
-                                .pt_2()
-                                .text_center()
-                                .child("An open-source, native desktop client for RabbitMQ."),
-                        ),
+                        .child(div().pt_2().text_center().child(t!("about.tagline"))),
                 )
                 // Facts
                 .child(
@@ -650,14 +688,14 @@ impl PeekMq {
                         .gap_2()
                         .child(
                             Button::new("repository")
-                                .label("Source code")
+                                .label(t!("about.source"))
                                 .small()
                                 .primary()
                                 .on_click(|_, _, cx| cx.open_url(REPOSITORY_URL)),
                         )
                         .child(
                             Button::new("issues")
-                                .label("Report an issue")
+                                .label(t!("about.report"))
                                 .small()
                                 .outline()
                                 .on_click(|_, _, cx| {
@@ -666,7 +704,7 @@ impl PeekMq {
                         )
                         .child(
                             Button::new("license")
-                                .label("License")
+                                .label(t!("about.license"))
                                 .small()
                                 .outline()
                                 .on_click(|_, _, cx| {
@@ -679,10 +717,7 @@ impl PeekMq {
                         .text_xs()
                         .text_center()
                         .text_color(theme.muted_foreground)
-                        .child(
-                            "RabbitMQ is a trademark of Broadcom Inc. PeekMQ is an independent \
-                             project and is not affiliated with or endorsed by Broadcom.",
-                        ),
+                        .child(t!("about.trademark")),
                 ),
         )
     }
@@ -690,36 +725,42 @@ impl PeekMq {
     fn render_status_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (dot, text) = match (&self.link, &self.snapshot) {
-            (Link::Disconnected, _) => (theme.muted_foreground, "Not connected".to_string()),
-            (Link::Connecting, _) => (theme.warning, "Connecting…".to_string()),
-            (Link::Live, Some(s)) => (theme.success, format!("Cluster {}", s.cluster.cluster_name)),
-            (Link::Live, None) => (theme.success, "Connected".to_string()),
-            (Link::Failed(err), _) => (theme.danger, format!("Connection problem: {err}")),
+            (Link::Disconnected, _) => (theme.muted_foreground, t!("status.not_connected")),
+            (Link::Connecting, _) => (theme.warning, t!("status.connecting")),
+            (Link::Live, Some(s)) => (
+                theme.success,
+                t!("status.cluster", name = s.cluster.cluster_name),
+            ),
+            (Link::Live, None) => (theme.success, t!("status.connected")),
+            (Link::Failed(err), _) => (theme.danger, t!("status.problem", reason = err)),
         };
 
         let counts = self.snapshot.as_ref().map(|s| {
             let c = &s.cluster;
             let shown = self.table.read(cx).delegate().visible_queue_count();
             let queues = if shown as u64 == c.queues {
-                format!("Queues {}", format::count(c.queues))
+                t!("status.queues", count = format::count(c.queues))
             } else {
-                format!(
-                    "Queues {} of {}",
-                    format::count(shown as u64),
-                    format::count(c.queues)
+                t!(
+                    "status.queues_of",
+                    shown = format::count(shown as u64),
+                    total = format::count(c.queues)
                 )
             };
             format!(
-                "{queues}   Connections {}   Channels {}   Consumers {}",
-                format::count(c.connections),
-                format::count(c.channels),
-                format::count(c.consumers)
+                "{queues}   {}   {}   {}",
+                t!("status.connections", count = format::count(c.connections)),
+                t!("status.channels", count = format::count(c.channels)),
+                t!("status.consumers", count = format::count(c.consumers))
             )
         });
 
         let refresh = match self.settings.refresh.interval() {
-            Some(_) => format!("Refresh every {}", self.settings.refresh.label()),
-            None => "Refresh paused".to_string(),
+            Some(_) => t!(
+                "status.refresh_every",
+                interval = self.settings.refresh.label()
+            ),
+            None => t!("status.refresh_paused"),
         };
         let versions = self.snapshot.as_ref().map(|s| {
             format!(
@@ -742,27 +783,27 @@ impl PeekMq {
     }
 }
 
-fn labeled(label: &'static str, input: impl IntoElement) -> impl IntoElement {
+fn labeled(label: impl Into<SharedString>, input: impl IntoElement) -> impl IntoElement {
     v_flex()
         .gap_1()
-        .child(div().text_sm().child(label))
+        .child(div().text_sm().child(label.into()))
         .child(input)
 }
 
 fn section(
-    title: &'static str,
-    description: &'static str,
+    title: impl Into<SharedString>,
+    description: impl Into<SharedString>,
     control: impl IntoElement,
     cx: &App,
 ) -> impl IntoElement {
     v_flex()
         .gap_2()
-        .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+        .child(div().font_weight(FontWeight::SEMIBOLD).child(title.into()))
         .child(
             div()
                 .text_sm()
                 .text_color(cx.theme().muted_foreground)
-                .child(description),
+                .child(description.into()),
         )
         .child(control)
 }

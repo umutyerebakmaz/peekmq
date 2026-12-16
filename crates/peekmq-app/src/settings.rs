@@ -2,6 +2,10 @@
 
 use std::time::Duration;
 
+use rust_i18n::t;
+
+use crate::i18n::Language;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Appearance {
     Light,
@@ -11,11 +15,20 @@ pub enum Appearance {
 impl Appearance {
     pub const ALL: [Self; 2] = [Self::Light, Self::Dark];
 
-    pub fn label(self) -> &'static str {
+    /// Stable element id, independent of the language.
+    pub fn id(self) -> &'static str {
         match self {
-            Self::Light => "Light",
-            Self::Dark => "Dark",
+            Self::Light => "appearance-light",
+            Self::Dark => "appearance-dark",
         }
+    }
+
+    pub fn label(self) -> String {
+        match self {
+            Self::Light => t!("settings.light"),
+            Self::Dark => t!("settings.dark"),
+        }
+        .into()
     }
 }
 
@@ -38,13 +51,21 @@ impl Refresh {
         Self::Paused,
     ];
 
-    pub fn label(self) -> &'static str {
+    /// Stable element id, independent of the language.
+    pub fn id(self) -> &'static str {
         match self {
-            Self::Seconds2 => "2 s",
-            Self::Seconds5 => "5 s",
-            Self::Seconds10 => "10 s",
-            Self::Seconds30 => "30 s",
-            Self::Paused => "Paused",
+            Self::Seconds2 => "refresh-2",
+            Self::Seconds5 => "refresh-5",
+            Self::Seconds10 => "refresh-10",
+            Self::Seconds30 => "refresh-30",
+            Self::Paused => "refresh-paused",
+        }
+    }
+
+    pub fn label(self) -> String {
+        match self.interval() {
+            Some(interval) => t!("settings.seconds", count = interval.as_secs()).into(),
+            None => t!("settings.paused").into(),
         }
     }
 
@@ -62,6 +83,7 @@ impl Refresh {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
+    pub language: Language,
     pub appearance: Appearance,
     pub refresh: Refresh,
 }
@@ -69,6 +91,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: Language::from_system(),
             appearance: Appearance::Dark,
             refresh: Refresh::Seconds5,
         }

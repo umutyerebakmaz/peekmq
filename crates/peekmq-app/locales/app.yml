@@ -1,0 +1,956 @@
+# PeekMQ interface strings. Every key has en, de, ru and zh-CN.
+# Placeholders look like %{name}. Keep counts out of sentences that would
+# need plural forms ("Messages: 3", not "3 messages"), or phrase around them.
+_version: 2
+
+page.queues:
+  en: Queues
+  de: Queues
+  ru: Очереди
+  zh-CN: 队列
+page.exchanges:
+  en: Exchanges
+  de: Exchanges
+  ru: Обменники
+  zh-CN: 交换机
+page.connections:
+  en: Connections
+  de: Verbindungen
+  ru: Подключения
+  zh-CN: 连接
+page.channels:
+  en: Channels
+  de: Kanäle
+  ru: Каналы
+  zh-CN: 通道
+page.settings:
+  en: Settings
+  de: Einstellungen
+  ru: Настройки
+  zh-CN: 设置
+page.about:
+  en: About
+  de: Über
+  ru: О программе
+  zh-CN: 关于
+
+common.cancel:
+  en: Cancel
+  de: Abbrechen
+  ru: Отмена
+  zh-CN: 取消
+common.optional:
+  en: optional
+  de: optional
+  ru: необязательно
+  zh-CN: 可选
+common.default_exchange:
+  en: (default exchange)
+  de: (Standard-Exchange)
+  ru: (обменник по умолчанию)
+  zh-CN: （默认交换机）
+
+search.placeholder:
+  en: Search queues and vhosts
+  de: Queues und vhosts durchsuchen
+  ru: Поиск очередей и vhost
+  zh-CN: 搜索队列和虚拟主机
+search.aria:
+  en: Search queues
+  de: Queues durchsuchen
+  ru: Поиск очередей
+  zh-CN: 搜索队列
+
+connect.title:
+  en: Connect to RabbitMQ
+  de: Mit RabbitMQ verbinden
+  ru: Подключение к RabbitMQ
+  zh-CN: 连接到 RabbitMQ
+connect.subtitle:
+  en: PeekMQ reads the broker through the Management HTTP API.
+  de: PeekMQ liest den Broker über die Management-HTTP-API.
+  ru: PeekMQ читает данные брокера через Management HTTP API.
+  zh-CN: PeekMQ 通过 Management HTTP API 读取代理数据。
+connect.address:
+  en: Management address
+  de: Management-Adresse
+  ru: Адрес Management API
+  zh-CN: 管理地址
+connect.username:
+  en: Username
+  de: Benutzername
+  ru: Имя пользователя
+  zh-CN: 用户名
+connect.password:
+  en: Password
+  de: Passwort
+  ru: Пароль
+  zh-CN: 密码
+connect.connect:
+  en: Connect
+  de: Verbinden
+  ru: Подключиться
+  zh-CN: 连接
+connect.connecting:
+  en: Connecting
+  de: Verbinde
+  ru: Подключение
+  zh-CN: 正在连接
+connect.failed:
+  en: "Connection failed: %{reason}"
+  de: "Verbindung fehlgeschlagen: %{reason}"
+  ru: "Не удалось подключиться: %{reason}"
+  zh-CN: "连接失败：%{reason}"
+
+status.not_connected:
+  en: Not connected
+  de: Nicht verbunden
+  ru: Нет подключения
+  zh-CN: 未连接
+status.connecting:
+  en: Connecting…
+  de: Verbinde…
+  ru: Подключение…
+  zh-CN: 正在连接…
+status.connected:
+  en: Connected
+  de: Verbunden
+  ru: Подключено
+  zh-CN: 已连接
+status.cluster:
+  en: "Cluster %{name}"
+  de: "Cluster %{name}"
+  ru: "Кластер %{name}"
+  zh-CN: "集群 %{name}"
+status.problem:
+  en: "Connection problem: %{reason}"
+  de: "Verbindungsproblem: %{reason}"
+  ru: "Проблема с подключением: %{reason}"
+  zh-CN: "连接问题：%{reason}"
+status.queues:
+  en: "Queues %{count}"
+  de: "Queues %{count}"
+  ru: "Очереди %{count}"
+  zh-CN: "队列 %{count}"
+status.queues_of:
+  en: "Queues %{shown} of %{total}"
+  de: "Queues %{shown} von %{total}"
+  ru: "Очереди %{shown} из %{total}"
+  zh-CN: "队列 %{shown} / %{total}"
+status.connections:
+  en: "Connections %{count}"
+  de: "Verbindungen %{count}"
+  ru: "Подключения %{count}"
+  zh-CN: "连接 %{count}"
+status.channels:
+  en: "Channels %{count}"
+  de: "Kanäle %{count}"
+  ru: "Каналы %{count}"
+  zh-CN: "通道 %{count}"
+status.consumers:
+  en: "Consumers %{count}"
+  de: "Consumer %{count}"
+  ru: "Потребители %{count}"
+  zh-CN: "消费者 %{count}"
+status.refresh_every:
+  en: "Refresh every %{interval}"
+  de: "Aktualisierung alle %{interval}"
+  ru: "Обновление каждые %{interval}"
+  zh-CN: "每 %{interval} 刷新"
+status.refresh_paused:
+  en: Refresh paused
+  de: Aktualisierung pausiert
+  ru: Обновление приостановлено
+  zh-CN: 已暂停刷新
+
+settings.language:
+  en: Language
+  de: Sprache
+  ru: Язык
+  zh-CN: 语言
+settings.language_hint:
+  en: Language of the whole interface.
+  de: Sprache der gesamten Oberfläche.
+  ru: Язык всего интерфейса.
+  zh-CN: 整个界面的语言。
+settings.appearance:
+  en: Appearance
+  de: Darstellung
+  ru: Оформление
+  zh-CN: 外观
+settings.appearance_hint:
+  en: Light or dark theme for the whole window.
+  de: Helles oder dunkles Design für das ganze Fenster.
+  ru: Светлая или тёмная тема для всего окна.
+  zh-CN: 整个窗口使用浅色或深色主题。
+settings.light:
+  en: Light
+  de: Hell
+  ru: Светлая
+  zh-CN: 浅色
+settings.dark:
+  en: Dark
+  de: Dunkel
+  ru: Тёмная
+  zh-CN: 深色
+settings.refresh:
+  en: Refresh interval
+  de: Aktualisierungsintervall
+  ru: Интервал обновления
+  zh-CN: 刷新间隔
+settings.refresh_hint:
+  en: How often queues and rates are read from the broker while connected.
+  de: Wie oft Queues und Raten während der Verbindung vom Broker gelesen werden.
+  ru: Как часто очереди и скорости считываются с брокера при подключении.
+  zh-CN: 连接期间从代理读取队列和速率的频率。
+settings.seconds:
+  en: "%{count} s"
+  de: "%{count} s"
+  ru: "%{count} с"
+  zh-CN: "%{count} 秒"
+settings.paused:
+  en: Paused
+  de: Pausiert
+  ru: Пауза
+  zh-CN: 暂停
+settings.connection:
+  en: Connection
+  de: Verbindung
+  ru: Подключение
+  zh-CN: 连接
+settings.connection_hint:
+  en: Close the connection and go back to the connect form.
+  de: Verbindung trennen und zum Verbindungsformular zurückkehren.
+  ru: Закрыть подключение и вернуться к форме подключения.
+  zh-CN: 断开连接并返回连接表单。
+settings.disconnect:
+  en: Disconnect
+  de: Trennen
+  ru: Отключиться
+  zh-CN: 断开连接
+
+about.version:
+  en: Version
+  de: Version
+  ru: Версия
+  zh-CN: 版本
+about.version_line:
+  en: "Version %{version}"
+  de: "Version %{version}"
+  ru: "Версия %{version}"
+  zh-CN: "版本 %{version}"
+about.license:
+  en: License
+  de: Lizenz
+  ru: Лицензия
+  zh-CN: 许可证
+about.copyright:
+  en: Copyright
+  de: Copyright
+  ru: Авторские права
+  zh-CN: 版权
+about.built_with:
+  en: Built with
+  de: Erstellt mit
+  ru: Создано на
+  zh-CN: 构建工具
+about.built_with_value:
+  en: Rust and GPUI Kit
+  de: Rust und GPUI Kit
+  ru: Rust и GPUI Kit
+  zh-CN: Rust 和 GPUI Kit
+about.tagline:
+  en: An open-source, native desktop client for RabbitMQ.
+  de: Ein quelloffener, nativer Desktop-Client für RabbitMQ.
+  ru: Нативный настольный клиент для RabbitMQ с открытым исходным кодом.
+  zh-CN: 一个开源的 RabbitMQ 原生桌面客户端。
+about.source:
+  en: Source code
+  de: Quellcode
+  ru: Исходный код
+  zh-CN: 源代码
+about.report:
+  en: Report an issue
+  de: Problem melden
+  ru: Сообщить о проблеме
+  zh-CN: 报告问题
+about.trademark:
+  en: RabbitMQ is a trademark of Broadcom Inc. PeekMQ is an independent project and is not affiliated with or endorsed by Broadcom.
+  de: RabbitMQ ist eine Marke von Broadcom Inc. PeekMQ ist ein unabhängiges Projekt und steht in keiner Verbindung zu Broadcom und wird nicht von Broadcom unterstützt.
+  ru: RabbitMQ является товарным знаком Broadcom Inc. PeekMQ — независимый проект, не связанный с Broadcom и не одобренный ею.
+  zh-CN: RabbitMQ 是 Broadcom Inc. 的商标。PeekMQ 是独立项目，与 Broadcom 无关，也未获得其认可。
+
+metric.publish:
+  en: Publish
+  de: Publish
+  ru: Публикация
+  zh-CN: 发布
+metric.deliver:
+  en: Deliver
+  de: Zustellung
+  ru: Доставка
+  zh-CN: 投递
+metric.ready:
+  en: Ready
+  de: Bereit
+  ru: Готовые
+  zh-CN: 就绪
+metric.unacked:
+  en: Unacked
+  de: Unbestätigt
+  ru: Без подтверждения
+  zh-CN: 未确认
+metric.consumers:
+  en: Consumers
+  de: Consumer
+  ru: Потребители
+  zh-CN: 消费者
+metric.unit_rate:
+  en: msg/s
+  de: Nachr./s
+  ru: сообщ./с
+  zh-CN: 条/秒
+metric.unit_messages:
+  en: messages
+  de: Nachr.
+  ru: сообщ.
+  zh-CN: 条
+metric.peak:
+  en: "peak %{value}"
+  de: "Spitze %{value}"
+  ru: "пик %{value}"
+  zh-CN: "峰值 %{value}"
+
+column.queue:
+  en: Queue
+  de: Queue
+  ru: Очередь
+  zh-CN: 队列
+column.type:
+  en: Type
+  de: Typ
+  ru: Тип
+  zh-CN: 类型
+column.features:
+  en: Features
+  de: Merkmale
+  ru: Свойства
+  zh-CN: 特性
+column.state:
+  en: State
+  de: Status
+  ru: Состояние
+  zh-CN: 状态
+column.messages:
+  en: Messages
+  de: Nachrichten
+  ru: Сообщения
+  zh-CN: 消息
+column.ready:
+  en: Ready
+  de: Bereit
+  ru: Готовые
+  zh-CN: 就绪
+column.unacked:
+  en: Unacked
+  de: Unbestätigt
+  ru: Без подтв.
+  zh-CN: 未确认
+column.in_rate:
+  en: In/s
+  de: Ein/s
+  ru: Вход/с
+  zh-CN: 入/秒
+column.out_rate:
+  en: Out/s
+  de: Aus/s
+  ru: Выход/с
+  zh-CN: 出/秒
+column.consumers:
+  en: Consumers
+  de: Consumer
+  ru: Потребители
+  zh-CN: 消费者
+
+table.group_label:
+  en: "%{vhost}, queues: %{count}"
+  de: "%{vhost}, Queues: %{count}"
+  ru: "%{vhost}, очередей: %{count}"
+  zh-CN: "%{vhost}，队列：%{count}"
+table.no_queues:
+  en: This broker has no queues.
+  de: Dieser Broker hat keine Queues.
+  ru: На этом брокере нет очередей.
+  zh-CN: 此代理没有队列。
+table.no_match:
+  en: No queue matches the search.
+  de: Keine Queue passt zur Suche.
+  ru: Нет очередей, подходящих под запрос.
+  zh-CN: 没有与搜索匹配的队列。
+
+feature.durable:
+  en: Durable
+  de: Dauerhaft (durable)
+  ru: Устойчивая (durable)
+  zh-CN: 持久化
+feature.auto_delete:
+  en: Auto-delete
+  de: Automatisch löschen
+  ru: Автоудаление
+  zh-CN: 自动删除
+feature.exclusive:
+  en: Exclusive
+  de: Exklusiv
+  ru: Эксклюзивная
+  zh-CN: 排他
+feature.policy:
+  en: "Policy: %{name}"
+  de: "Richtlinie: %{name}"
+  ru: "Политика: %{name}"
+  zh-CN: "策略：%{name}"
+feature.operator_policy:
+  en: "Operator policy: %{name}"
+  de: "Operator-Richtlinie: %{name}"
+  ru: "Политика оператора: %{name}"
+  zh-CN: "运维策略：%{name}"
+
+argument.message_ttl:
+  en: Message TTL
+  de: Nachrichten-TTL
+  ru: TTL сообщений
+  zh-CN: 消息 TTL
+argument.expires:
+  en: Queue expires
+  de: Queue läuft ab
+  ru: Срок жизни очереди
+  zh-CN: 队列过期
+argument.max_length:
+  en: Max length
+  de: Maximale Länge
+  ru: Макс. длина
+  zh-CN: 最大长度
+argument.delivery_limit:
+  en: Delivery limit
+  de: Zustelllimit
+  ru: Лимит доставок
+  zh-CN: 投递次数上限
+argument.overflow:
+  en: Overflow behaviour
+  de: Überlaufverhalten
+  ru: Поведение при переполнении
+  zh-CN: 溢出行为
+argument.dlx:
+  en: Dead letter exchange
+  de: Dead-Letter-Exchange
+  ru: Обменник недоставленных сообщений
+  zh-CN: 死信交换机
+argument.dlk:
+  en: Dead letter routing key
+  de: Dead-Letter-Routing-Key
+  ru: Ключ маршрутизации недоставленных
+  zh-CN: 死信路由键
+argument.master_locator:
+  en: Master locator
+  de: Master-Locator
+  ru: Размещение мастера
+  zh-CN: 主节点定位
+argument.leader_locator:
+  en: Leader locator
+  de: Leader-Locator
+  ru: Размещение лидера
+  zh-CN: 领导者定位
+argument.max_priority:
+  en: Max priority
+  de: Maximale Priorität
+  ru: Макс. приоритет
+  zh-CN: 最大优先级
+argument.sac:
+  en: Single active consumer
+  de: Einzelner aktiver Consumer
+  ru: Один активный потребитель
+  zh-CN: 单一活跃消费者
+argument.cdt:
+  en: Consumer disconnected timeout
+  de: Timeout für getrennte Consumer
+  ru: Тайм-аут отключённого потребителя
+  zh-CN: 消费者断开超时
+argument.delayed_retry_type:
+  en: Delayed retry type
+  de: Typ der verzögerten Wiederholung
+  ru: Тип отложенного повтора
+  zh-CN: 延迟重试类型
+argument.delayed_retry_min:
+  en: Delayed retry min
+  de: Verzögerte Wiederholung min.
+  ru: Мин. отложенный повтор
+  zh-CN: 延迟重试最小值
+argument.delayed_retry_max:
+  en: Delayed retry max
+  de: Verzögerte Wiederholung max.
+  ru: Макс. отложенный повтор
+  zh-CN: 延迟重试最大值
+argument.member_placement_tag:
+  en: Member placement tag
+  de: Tag für Mitgliederplatzierung
+  ru: Тег размещения участников
+  zh-CN: 成员放置标签
+
+unit.ms:
+  en: "%{value} ms"
+  de: "%{value} ms"
+  ru: "%{value} мс"
+  zh-CN: "%{value} 毫秒"
+unit.messages:
+  en: "%{value} messages"
+  de: "%{value} Nachrichten"
+  ru: "%{value} сообщ."
+  zh-CN: "%{value} 条消息"
+unit.bytes:
+  en: "%{value} bytes"
+  de: "%{value} Bytes"
+  ru: "%{value} байт"
+  zh-CN: "%{value} 字节"
+
+detail.vhost:
+  en: "vhost %{vhost}"
+  de: "vhost %{vhost}"
+  ru: "vhost %{vhost}"
+  zh-CN: "虚拟主机 %{vhost}"
+detail.purge:
+  en: Purge
+  de: Leeren
+  ru: Очистить
+  zh-CN: 清空
+detail.purge_tooltip:
+  en: Remove every ready message
+  de: Alle bereiten Nachrichten entfernen
+  ru: Удалить все готовые сообщения
+  zh-CN: 删除所有就绪消息
+detail.delete:
+  en: Delete
+  de: Löschen
+  ru: Удалить
+  zh-CN: 删除
+detail.delete_tooltip:
+  en: Delete the queue and its messages
+  de: Queue und ihre Nachrichten löschen
+  ru: Удалить очередь и её сообщения
+  zh-CN: 删除队列及其消息
+detail.close:
+  en: Close (Esc)
+  de: Schließen (Esc)
+  ru: Закрыть (Esc)
+  zh-CN: 关闭 (Esc)
+detail.loading:
+  en: Loading…
+  de: Wird geladen…
+  ru: Загрузка…
+  zh-CN: 正在加载…
+detail.load_failed:
+  en: "Could not load the queue: %{reason}"
+  de: "Queue konnte nicht geladen werden: %{reason}"
+  ru: "Не удалось загрузить очередь: %{reason}"
+  zh-CN: "无法加载队列：%{reason}"
+detail.missing:
+  en: This queue no longer exists.
+  de: Diese Queue existiert nicht mehr.
+  ru: Эта очередь больше не существует.
+  zh-CN: 此队列已不存在。
+detail.tab.overview:
+  en: Overview
+  de: Übersicht
+  ru: Обзор
+  zh-CN: 概览
+detail.tab.consumers:
+  en: "Consumers %{count}"
+  de: "Consumer %{count}"
+  ru: "Потребители %{count}"
+  zh-CN: "消费者 %{count}"
+detail.tab.bindings:
+  en: "Bindings %{count}"
+  de: "Bindings %{count}"
+  ru: "Привязки %{count}"
+  zh-CN: "绑定 %{count}"
+detail.state:
+  en: State
+  de: Status
+  ru: Состояние
+  zh-CN: 状态
+detail.type:
+  en: Type
+  de: Typ
+  ru: Тип
+  zh-CN: 类型
+detail.node:
+  en: Node
+  de: Knoten
+  ru: Узел
+  zh-CN: 节点
+detail.leader:
+  en: Leader
+  de: Leader
+  ru: Лидер
+  zh-CN: 领导者
+detail.members:
+  en: Members
+  de: Mitglieder
+  ru: Участники
+  zh-CN: 成员
+detail.message_bytes:
+  en: Message bytes
+  de: Nachrichtengröße
+  ru: Объём сообщений
+  zh-CN: 消息字节数
+detail.memory:
+  en: Memory
+  de: Speicher
+  ru: Память
+  zh-CN: 内存
+detail.idle_since:
+  en: Idle since
+  de: Inaktiv seit
+  ru: Простаивает с
+  zh-CN: 空闲起始
+detail.policy:
+  en: Policy
+  de: Richtlinie
+  ru: Политика
+  zh-CN: 策略
+detail.no_policy:
+  en: none
+  de: keine
+  ru: нет
+  zh-CN: 无
+detail.features:
+  en: Features
+  de: Merkmale
+  ru: Свойства
+  zh-CN: 特性
+detail.messages:
+  en: Messages
+  de: Nachrichten
+  ru: Сообщения
+  zh-CN: 消息
+detail.ready:
+  en: Ready
+  de: Bereit
+  ru: Готовые
+  zh-CN: 就绪
+detail.unacked:
+  en: Unacked
+  de: Unbestätigt
+  ru: Без подтверждения
+  zh-CN: 未确认
+detail.publish_rate:
+  en: Publish/s
+  de: Publish/s
+  ru: Публикация/с
+  zh-CN: 发布/秒
+detail.deliver_rate:
+  en: Deliver/s
+  de: Zustellung/s
+  ru: Доставка/с
+  zh-CN: 投递/秒
+detail.ack_rate:
+  en: Ack/s
+  de: Ack/s
+  ru: Подтв./с
+  zh-CN: 确认/秒
+detail.section.details:
+  en: Details
+  de: Details
+  ru: Подробности
+  zh-CN: 详情
+detail.section.arguments:
+  en: Arguments
+  de: Argumente
+  ru: Аргументы
+  zh-CN: 参数
+detail.section.effective_policy:
+  en: Effective policy
+  de: Wirksame Richtlinie
+  ru: Действующая политика
+  zh-CN: 生效策略
+detail.no_consumers:
+  en: No consumers. Messages wait in the queue until one subscribes.
+  de: Keine Consumer. Nachrichten warten in der Queue, bis sich einer anmeldet.
+  ru: Нет потребителей. Сообщения ждут в очереди, пока кто-то не подпишется.
+  zh-CN: 没有消费者。消息会在队列中等待，直到有消费者订阅。
+
+consumer.manual_ack:
+  en: manual ack
+  de: manuelles Ack
+  ru: ручное подтверждение
+  zh-CN: 手动确认
+consumer.auto_ack:
+  en: auto ack
+  de: automatisches Ack
+  ru: автоподтверждение
+  zh-CN: 自动确认
+consumer.waiting:
+  en: waiting
+  de: wartend
+  ru: ожидает
+  zh-CN: 等待中
+consumer.exclusive:
+  en: exclusive
+  de: exklusiv
+  ru: эксклюзивный
+  zh-CN: 排他
+consumer.prefetch:
+  en: "prefetch %{count}"
+  de: "Prefetch %{count}"
+  ru: "prefetch %{count}"
+  zh-CN: "预取 %{count}"
+
+binding.from:
+  en: from
+  de: von
+  ru: из
+  zh-CN: 来自
+binding.key:
+  en: key
+  de: Schlüssel
+  ru: ключ
+  zh-CN: 键
+binding.empty_key:
+  en: (empty)
+  de: (leer)
+  ru: (пусто)
+  zh-CN: （空）
+
+queue.new:
+  en: New queue
+  de: Neue Queue
+  ru: Новая очередь
+  zh-CN: 新建队列
+queue.created:
+  en: "Queue \"%{name}\" created."
+  de: "Queue „%{name}“ erstellt."
+  ru: "Очередь «%{name}» создана."
+  zh-CN: "已创建队列“%{name}”。"
+
+queue_type.classic:
+  en: classic
+  de: classic
+  ru: classic
+  zh-CN: 经典
+queue_type.quorum:
+  en: quorum
+  de: quorum
+  ru: quorum
+  zh-CN: 仲裁
+queue_type.stream:
+  en: stream
+  de: stream
+  ru: stream
+  zh-CN: 流
+
+new_queue.vhost:
+  en: Virtual host
+  de: Virtueller Host
+  ru: Виртуальный хост
+  zh-CN: 虚拟主机
+new_queue.name:
+  en: Name
+  de: Name
+  ru: Имя
+  zh-CN: 名称
+new_queue.name_placeholder:
+  en: e.g. orders.created
+  de: z. B. orders.created
+  ru: напр. orders.created
+  zh-CN: 例如 orders.created
+new_queue.type:
+  en: Type
+  de: Typ
+  ru: Тип
+  zh-CN: 类型
+new_queue.hint.classic:
+  en: single node, optional durability
+  de: ein Knoten, Dauerhaftigkeit optional
+  ru: один узел, устойчивость по выбору
+  zh-CN: 单节点，可选持久化
+new_queue.hint.quorum:
+  en: replicated, always durable
+  de: repliziert, immer dauerhaft
+  ru: реплицируется, всегда устойчивая
+  zh-CN: 多副本，始终持久化
+new_queue.hint.stream:
+  en: append-only log, always durable
+  de: Append-only-Log, immer dauerhaft
+  ru: журнал только на добавление, всегда устойчивый
+  zh-CN: 仅追加日志，始终持久化
+new_queue.durable:
+  en: Durable
+  de: Dauerhaft
+  ru: Устойчивая
+  zh-CN: 持久化
+new_queue.auto_delete:
+  en: Auto-delete
+  de: Automatisch löschen
+  ru: Автоудаление
+  zh-CN: 自动删除
+new_queue.ttl:
+  en: Message TTL
+  de: Nachrichten-TTL
+  ru: TTL сообщений
+  zh-CN: 消息 TTL
+new_queue.max_length:
+  en: Max length
+  de: Maximale Länge
+  ru: Макс. длина
+  zh-CN: 最大长度
+new_queue.dlx:
+  en: Dead letter exchange
+  de: Dead-Letter-Exchange
+  ru: Обменник недоставленных
+  zh-CN: 死信交换机
+new_queue.dlk:
+  en: Dead letter key
+  de: Dead-Letter-Schlüssel
+  ru: Ключ недоставленных
+  zh-CN: 死信路由键
+new_queue.ms_placeholder:
+  en: milliseconds
+  de: Millisekunden
+  ru: миллисекунды
+  zh-CN: 毫秒
+new_queue.messages_placeholder:
+  en: messages
+  de: Nachrichten
+  ru: сообщения
+  zh-CN: 消息数
+new_queue.exchange_placeholder:
+  en: exchange name
+  de: Name des Exchange
+  ru: имя обменника
+  zh-CN: 交换机名称
+new_queue.routing_key_placeholder:
+  en: routing key
+  de: Routing-Key
+  ru: ключ маршрутизации
+  zh-CN: 路由键
+new_queue.create:
+  en: Create queue
+  de: Queue erstellen
+  ru: Создать очередь
+  zh-CN: 创建队列
+new_queue.error.no_vhost:
+  en: Choose a virtual host.
+  de: Wähle einen virtuellen Host.
+  ru: Выберите виртуальный хост.
+  zh-CN: 请选择虚拟主机。
+new_queue.error.empty_name:
+  en: Enter a queue name.
+  de: Gib einen Queue-Namen ein.
+  ru: Введите имя очереди.
+  zh-CN: 请输入队列名称。
+new_queue.error.name_too_long:
+  en: Queue names are at most 255 bytes long.
+  de: Queue-Namen sind höchstens 255 Bytes lang.
+  ru: Имя очереди не длиннее 255 байт.
+  zh-CN: 队列名称最长 255 字节。
+new_queue.error.reserved:
+  en: Names starting with "amq." are reserved by RabbitMQ.
+  de: Namen, die mit „amq.“ beginnen, sind für RabbitMQ reserviert.
+  ru: Имена, начинающиеся с «amq.», зарезервированы RabbitMQ.
+  zh-CN: 以“amq.”开头的名称由 RabbitMQ 保留。
+new_queue.error.durable:
+  en: "%{kind} queues are always durable."
+  de: "%{kind}-Queues sind immer dauerhaft."
+  ru: "Очереди типа %{kind} всегда устойчивые."
+  zh-CN: "%{kind}队列始终是持久化的。"
+new_queue.error.auto_delete:
+  en: "%{kind} queues cannot be auto-delete."
+  de: "%{kind}-Queues können nicht automatisch gelöscht werden."
+  ru: "Очереди типа %{kind} не могут быть с автоудалением."
+  zh-CN: "%{kind}队列不能设置为自动删除。"
+new_queue.error.stream_limits:
+  en: Streams use retention (max-age, max-length-bytes), not message TTL or max length.
+  de: Streams nutzen Aufbewahrung (max-age, max-length-bytes), nicht Nachrichten-TTL oder maximale Länge.
+  ru: Потоки используют хранение (max-age, max-length-bytes), а не TTL сообщений или макс. длину.
+  zh-CN: 流使用保留策略（max-age、max-length-bytes），而不是消息 TTL 或最大长度。
+new_queue.error.stream_dlx:
+  en: Streams do not support dead lettering.
+  de: Streams unterstützen kein Dead Lettering.
+  ru: Потоки не поддерживают недоставленные сообщения (dead lettering).
+  zh-CN: 流不支持死信。
+new_queue.error.dlk_without_dlx:
+  en: A dead letter routing key needs a dead letter exchange.
+  de: Ein Dead-Letter-Routing-Key braucht einen Dead-Letter-Exchange.
+  ru: Для ключа недоставленных нужен обменник недоставленных.
+  zh-CN: 死信路由键需要配合死信交换机。
+
+purge.title:
+  en: "Purge \"%{name}\"?"
+  de: "„%{name}“ leeren?"
+  ru: "Очистить «%{name}»?"
+  zh-CN: "清空“%{name}”？"
+purge.description:
+  en: "Ready messages will be removed permanently: %{count}."
+  de: "Bereite Nachrichten werden endgültig entfernt: %{count}."
+  ru: "Готовые сообщения будут удалены безвозвратно: %{count}."
+  zh-CN: "将永久删除就绪消息：%{count} 条。"
+purge.unacked_stay:
+  en: "Unacknowledged messages stay with their consumers: %{count}."
+  de: "Unbestätigte Nachrichten bleiben bei ihren Consumern: %{count}."
+  ru: "Неподтверждённые сообщения остаются у потребителей: %{count}."
+  zh-CN: "未确认消息仍保留在其消费者处：%{count} 条。"
+purge.ok:
+  en: Purge messages
+  de: Nachrichten leeren
+  ru: Очистить сообщения
+  zh-CN: 清空消息
+purge.done:
+  en: "Purged \"%{name}\"."
+  de: "„%{name}“ geleert."
+  ru: "Очередь «%{name}» очищена."
+  zh-CN: "已清空“%{name}”。"
+
+delete.title:
+  en: "Delete \"%{name}\"?"
+  de: "„%{name}“ löschen?"
+  ru: "Удалить «%{name}»?"
+  zh-CN: "删除“%{name}”？"
+delete.description:
+  en: "The queue, its bindings and all its messages will be deleted permanently (messages: %{count})."
+  de: "Die Queue, ihre Bindings und alle Nachrichten werden endgültig gelöscht (Nachrichten: %{count})."
+  ru: "Очередь, её привязки и все сообщения будут удалены безвозвратно (сообщений: %{count})."
+  zh-CN: "队列、其绑定及全部消息将被永久删除（消息：%{count} 条）。"
+delete.consumers_cancelled:
+  en: "Consumers that will be cancelled: %{count}."
+  de: "Consumer, die abgebrochen werden: %{count}."
+  ru: "Потребители, которые будут отменены: %{count}."
+  zh-CN: "将被取消的消费者：%{count} 个。"
+delete.ok:
+  en: Delete queue
+  de: Queue löschen
+  ru: Удалить очередь
+  zh-CN: 删除队列
+delete.done:
+  en: "Deleted \"%{name}\"."
+  de: "„%{name}“ gelöscht."
+  ru: "Очередь «%{name}» удалена."
+  zh-CN: "已删除“%{name}”。"
+
+error.task:
+  en: "background task failed: %{reason}"
+  de: "Hintergrundaufgabe fehlgeschlagen: %{reason}"
+  ru: "фоновая задача завершилась с ошибкой: %{reason}"
+  zh-CN: "后台任务失败：%{reason}"
+error.empty_url:
+  en: The address is empty.
+  de: Die Adresse ist leer.
+  ru: Адрес не указан.
+  zh-CN: 地址为空。
+error.scheme:
+  en: The address must start with http:// or https://.
+  de: Die Adresse muss mit http:// oder https:// beginnen.
+  ru: Адрес должен начинаться с http:// или https://.
+  zh-CN: 地址必须以 http:// 或 https:// 开头。
+error.queue_exists:
+  en: "A queue named \"%{name}\" already exists in %{vhost}."
+  de: "Eine Queue namens „%{name}“ existiert bereits in %{vhost}."
+  ru: "Очередь «%{name}» уже существует в %{vhost}."
+  zh-CN: "虚拟主机 %{vhost} 中已存在名为“%{name}”的队列。"
