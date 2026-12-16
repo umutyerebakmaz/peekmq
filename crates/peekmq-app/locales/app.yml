@@ -51,10 +51,10 @@ common.default_exchange:
   zh-CN: （默认交换机）
 
 search.placeholder:
-  en: Search queues and vhosts
-  de: Queues und vhosts durchsuchen
-  ru: Поиск очередей и vhost
-  zh-CN: 搜索队列和虚拟主机
+  en: Search queues and exchanges
+  de: Queues und Exchanges suchen
+  ru: Поиск очередей и обменников
+  zh-CN: 搜索队列和交换机
 search.aria:
   en: Search queues
   de: Queues durchsuchen
@@ -1387,3 +1387,220 @@ view.display_truncated:
   de: Die Nachricht ist groß; nur ihr Anfang wird angezeigt.
   ru: Сообщение большое; показано только его начало.
   zh-CN: 消息较大，仅显示开头部分。
+
+# Exchanges
+common.yes:
+  en: "Yes"
+  de: Ja
+  ru: Да
+  zh-CN: 是
+common.no:
+  en: "No"
+  de: Nein
+  ru: Нет
+  zh-CN: 否
+column.exchange:
+  en: Exchange
+  de: Exchange
+  ru: Обменник
+  zh-CN: 交换机
+column.vhost:
+  en: Virtual host
+  de: Virtueller Host
+  ru: Виртуальный хост
+  zh-CN: 虚拟主机
+feature.internal:
+  en: "Internal: clients cannot publish to it, only other exchanges route into it"
+  de: "Intern: Clients können nicht hineinsenden, nur andere Exchanges leiten dorthin weiter"
+  ru: "Внутренний: клиенты не могут публиковать в него, сообщения поступают только из других обменников"
+  zh-CN: "内部：客户端不能向其发布，只有其他交换机可以路由到它"
+argument.alternate_exchange:
+  en: Alternate exchange
+  de: Alternativer Exchange
+  ru: Альтернативный обменник
+  zh-CN: 备用交换机
+exchange.none:
+  en: No exchanges
+  de: Keine Exchanges
+  ru: Нет обменников
+  zh-CN: 没有交换机
+exchange.new:
+  en: New exchange
+  de: Neuer Exchange
+  ru: Новый обменник
+  zh-CN: 新建交换机
+exchange.created:
+  en: "Exchange \"%{name}\" created"
+  de: "Exchange „%{name}“ erstellt"
+  ru: "Обменник «%{name}» создан"
+  zh-CN: "已创建交换机“%{name}”"
+exchange.deleted:
+  en: "Exchange \"%{name}\" deleted"
+  de: "Exchange „%{name}“ gelöscht"
+  ru: "Обменник «%{name}» удалён"
+  zh-CN: "已删除交换机“%{name}”"
+exchange.missing:
+  en: This exchange no longer exists.
+  de: Dieser Exchange existiert nicht mehr.
+  ru: Этот обменник больше не существует.
+  zh-CN: 此交换机已不存在。
+exchange.publish_title:
+  en: "Publish to %{name}"
+  de: "An %{name} senden"
+  ru: "Публикация в %{name}"
+  zh-CN: "发布到 %{name}"
+exchange.delete_tooltip:
+  en: Delete this exchange and its bindings
+  de: Diesen Exchange und seine Bindings löschen
+  ru: Удалить этот обменник и его привязки
+  zh-CN: 删除此交换机及其绑定
+exchange.delete_title:
+  en: "Delete exchange \"%{name}\"?"
+  de: "Exchange „%{name}“ löschen?"
+  ru: "Удалить обменник «%{name}»?"
+  zh-CN: "删除交换机“%{name}”？"
+exchange.delete_description:
+  en: The exchange and every binding to and from it will be deleted permanently. Messages published to it afterwards are refused.
+  de: Der Exchange und alle Bindings von und zu ihm werden endgültig gelöscht. Nachrichten, die danach an ihn gesendet werden, werden abgelehnt.
+  ru: Обменник и все привязки к нему и от него будут удалены безвозвратно. Сообщения, опубликованные в него после этого, будут отклонены.
+  zh-CN: 该交换机及其所有进出绑定将被永久删除。之后发布到它的消息将被拒绝。
+exchange.delete_bindings:
+  en: "(Bindings: %{count})"
+  de: "(Bindings: %{count})"
+  ru: "(Привязок: %{count})"
+  zh-CN: "（绑定：%{count}）"
+exchange.error.builtin:
+  en: The default exchange and amq.* exchanges belong to the broker and cannot be deleted.
+  de: Der Standard-Exchange und die amq.*-Exchanges gehören zum Broker und können nicht gelöscht werden.
+  ru: Обменник по умолчанию и обменники amq.* принадлежат брокеру и не могут быть удалены.
+  zh-CN: 默认交换机和 amq.* 交换机属于代理，无法删除。
+exchange.rate_in:
+  en: Published in
+  de: Eingang
+  ru: Входящие
+  zh-CN: 发布入
+exchange.rate_out:
+  en: Routed out
+  de: Weitergeleitet
+  ru: Исходящие
+  zh-CN: 路由出
+exchange.outgoing:
+  en: "Bindings out %{count}"
+  de: "Ausgehende Bindings %{count}"
+  ru: "Исходящие привязки %{count}"
+  zh-CN: "出站绑定 %{count}"
+exchange.incoming:
+  en: "Bindings in %{count}"
+  de: "Eingehende Bindings %{count}"
+  ru: "Входящие привязки %{count}"
+  zh-CN: "入站绑定 %{count}"
+exchange.no_bindings:
+  en: No bindings.
+  de: Keine Bindings.
+  ru: Нет привязок.
+  zh-CN: 没有绑定。
+exchange.default_bindings:
+  en: Every queue is bound to the default exchange with its own name as the routing key. These bindings cannot be changed.
+  de: Jede Queue ist mit ihrem eigenen Namen als Routing-Key an den Standard-Exchange gebunden. Diese Bindings lassen sich nicht ändern.
+  ru: Каждая очередь привязана к обменнику по умолчанию с собственным именем в качестве ключа маршрутизации. Эти привязки нельзя изменить.
+  zh-CN: 每个队列都以自身名称作为路由键绑定到默认交换机。这些绑定无法更改。
+exchange.to_queue:
+  en: To queue
+  de: An Queue
+  ru: В очередь
+  zh-CN: 到队列
+exchange.to_exchange:
+  en: To exchange
+  de: An Exchange
+  ru: В обменник
+  zh-CN: 到交换机
+new_exchange.name:
+  en: Name
+  de: Name
+  ru: Имя
+  zh-CN: 名称
+new_exchange.name_placeholder:
+  en: e.g. orders
+  de: z. B. orders
+  ru: например, orders
+  zh-CN: 例如 orders
+new_exchange.type:
+  en: Type
+  de: Typ
+  ru: Тип
+  zh-CN: 类型
+new_exchange.hint.direct:
+  en: routes on an exact routing key match
+  de: leitet bei exakt gleichem Routing-Key weiter
+  ru: маршрутизирует по точному совпадению ключа
+  zh-CN: 按路由键精确匹配路由
+new_exchange.hint.fanout:
+  en: copies every message to every bound queue
+  de: kopiert jede Nachricht in jede gebundene Queue
+  ru: копирует каждое сообщение во все привязанные очереди
+  zh-CN: 将每条消息复制到所有绑定的队列
+new_exchange.hint.topic:
+  en: "routes on key patterns such as order.* and order.#"
+  de: "leitet nach Mustern wie order.* und order.# weiter"
+  ru: "маршрутизирует по шаблонам ключей, например order.* и order.#"
+  zh-CN: "按 order.* 和 order.# 等键模式路由"
+new_exchange.hint.headers:
+  en: routes on message headers instead of the key
+  de: leitet nach Nachrichten-Headern statt dem Key weiter
+  ru: маршрутизирует по заголовкам сообщения, а не по ключу
+  zh-CN: 按消息头而非路由键路由
+new_exchange.internal:
+  en: Internal
+  de: Intern
+  ru: Внутренний
+  zh-CN: 内部
+new_exchange.alternate:
+  en: Alternate exchange
+  de: Alternativer Exchange
+  ru: Альтернативный обменник
+  zh-CN: 备用交换机
+new_exchange.alternate_hint:
+  en: optional, receives messages nothing else routes
+  de: optional, erhält Nachrichten, die sonst nirgends hingehen
+  ru: необязательно, получает сообщения, которые никуда не попали
+  zh-CN: 可选，接收无法路由的消息
+new_exchange.alternate_placeholder:
+  en: exchange name
+  de: Name des Exchanges
+  ru: имя обменника
+  zh-CN: 交换机名称
+new_exchange.create:
+  en: Create exchange
+  de: Exchange erstellen
+  ru: Создать обменник
+  zh-CN: 创建交换机
+new_exchange.error.empty_name:
+  en: Enter a name for the exchange.
+  de: Gib einen Namen für den Exchange ein.
+  ru: Введите имя обменника.
+  zh-CN: 请输入交换机名称。
+new_exchange.error.reserved:
+  en: Names starting with "amq." are reserved for the broker.
+  de: Namen, die mit „amq.“ beginnen, sind für den Broker reserviert.
+  ru: Имена, начинающиеся с «amq.», зарезервированы брокером.
+  zh-CN: 以“amq.”开头的名称为代理保留。
+new_exchange.error.no_type:
+  en: Choose a type.
+  de: Wähle einen Typ.
+  ru: Выберите тип.
+  zh-CN: 请选择类型。
+error.exchange_exists:
+  en: "An exchange named \"%{name}\" already exists in %{vhost}."
+  de: "Ein Exchange namens „%{name}“ existiert bereits in %{vhost}."
+  ru: "Обменник «%{name}» уже существует в %{vhost}."
+  zh-CN: "%{vhost} 中已存在名为“%{name}”的交换机。"
+error.exchange_missing:
+  en: "No exchange named \"%{name}\" in %{vhost}."
+  de: "Kein Exchange namens „%{name}“ in %{vhost}."
+  ru: "В %{vhost} нет обменника «%{name}»."
+  zh-CN: "%{vhost} 中没有名为“%{name}”的交换机。"
+exchange.delete_ok:
+  en: Delete exchange
+  de: Exchange löschen
+  ru: Удалить обменник
+  zh-CN: 删除交换机

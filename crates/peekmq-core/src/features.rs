@@ -27,6 +27,8 @@ pub enum FeatureDetail {
     Durable,
     AutoDelete,
     Exclusive,
+    /// An internal exchange: only other exchanges publish to it.
+    Internal,
     /// A known `x-` argument, e.g. `x-message-ttl` = `60000` in milliseconds.
     /// An empty `value` on `x-dead-letter-exchange` is the default exchange.
     Argument {
@@ -156,6 +158,62 @@ pub fn queue_features(source: FeatureSource<'_>) -> Vec<QueueFeature> {
     features
 }
 
+/// Exchange fields the badges are built from.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ExchangeFeatureSource<'a> {
+    pub durable: bool,
+    pub auto_delete: bool,
+    pub internal: bool,
+    pub arguments: Option<&'a Map<String, Value>>,
+    pub policy: Option<&'a str>,
+}
+
+/// Badges for an exchange, in Management UI order: `D`, `AD`, `I`, `AE`
+/// (alternate exchange), `Args` for the rest, then the policy.
+pub fn exchange_features(source: ExchangeFeatureSource<'_>) -> Vec<QueueFeature> {
+    let mut features = Vec::new();
+    if source.durable {
+        features.push(QueueFeature::new("D", FeatureDetail::Durable));
+    }
+    if source.auto_delete {
+        features.push(QueueFeature::new("AD", FeatureDetail::AutoDelete));
+    }
+    if source.internal {
+        features.push(QueueFeature::new("I", FeatureDetail::Internal));
+    }
+    let empty = Map::new();
+    let arguments = source.arguments.unwrap_or(&empty);
+    if let Some(value) = arguments.get(ALTERNATE_EXCHANGE) {
+        features.push(QueueFeature::new(
+            "AE",
+            FeatureDetail::Argument {
+                name: ALTERNATE_EXCHANGE,
+                value: show(value),
+                unit: ArgumentUnit::None,
+            },
+        ));
+    }
+    let mut others: Vec<(String, String)> = arguments
+        .iter()
+        .filter(|(name, _)| name.as_str() != ALTERNATE_EXCHANGE)
+        .map(|(name, value)| (name.clone(), show(value)))
+        .collect();
+    if !others.is_empty() {
+        others.sort();
+        features.push(QueueFeature::new(
+            "Args",
+            FeatureDetail::OtherArguments(others),
+        ));
+    }
+    if let Some(name) = source.policy.filter(|p| !p.is_empty()) {
+        features.push(QueueFeature::new(name, FeatureDetail::Policy(name.into())));
+    }
+    features
+}
+
+/// The exchange argument that names where unroutable messages go.
+pub const ALTERNATE_EXCHANGE: &str = "alternate-exchange";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -273,6 +331,28 @@ mod tests {
         });
         assert_eq!(labels(&f), ["limits"]);
         assert_eq!(f[0].detail, FeatureDetail::OperatorPolicy("limits".into()));
+    }
+
+    #[test]
+    fn exchange_badges_follow_the_management_ui() {
+        let arguments = args(json!({ "alternate-exchange": "unrouted", "x-custom": 1 }));
+        let f = exchange_features(ExchangeFeatureSource {
+            durable: true,
+            internal: true,
+            arguments: Some(&arguments),
+            policy: Some("ae"),
+            ..Default::default()
+        });
+        assert_eq!(labels(&f), ["D", "I", "AE", "Args", "ae"]);
+        assert_eq!(
+            f[2].detail,
+            FeatureDetail::Argument {
+                name: "alternate-exchange",
+                value: "unrouted".into(),
+                unit: ArgumentUnit::None
+            }
+        );
+        assert!(exchange_features(ExchangeFeatureSource::default()).is_empty());
     }
 
     #[test]

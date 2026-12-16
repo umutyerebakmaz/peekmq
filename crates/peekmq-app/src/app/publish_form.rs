@@ -1,6 +1,7 @@
-//! The "Publish message" dialog. It opens on the selected queue: the default
-//! exchange with the queue's name as routing key delivers straight to it, and
-//! any other exchange and key can be typed in.
+//! The "Publish message" dialog. From a queue it opens on the default
+//! exchange with the queue's name as routing key, which delivers straight to
+//! it; from an exchange it opens on that exchange with an empty key. Any other
+//! exchange and key can be typed in.
 
 use gpui_kit::component::{
     ActiveTheme as _, Selectable as _, Sizable as _, WindowExt as _,
@@ -11,13 +12,21 @@ use gpui_kit::component::{
     v_flex,
 };
 use gpui_kit::*;
-use peekmq_core::{ConnectionProfile, CoreError, OutgoingMessage, PayloadEncoding, QueueKey};
+use peekmq_core::{
+    ConnectionProfile, CoreError, ExchangeKey, OutgoingMessage, PayloadEncoding, QueueKey,
+};
 use rust_i18n::t;
 
 use super::FormDone;
 use super::form::field;
 use crate::i18n::message_error_text;
 use crate::{error_text, runtime};
+
+/// Where the dialog was opened from, which decides what it starts with.
+pub enum PublishTarget {
+    Queue(QueueKey),
+    Exchange(ExchangeKey),
+}
 
 pub struct PublishForm {
     profile: ConnectionProfile,
@@ -39,14 +48,20 @@ impl EventEmitter<FormDone> for PublishForm {}
 impl PublishForm {
     pub fn new(
         profile: ConnectionProfile,
-        queue: &QueueKey,
+        target: PublishTarget,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let exchange =
-            cx.new(|cx| InputState::new(window, cx).placeholder(t!("common.default_exchange")));
-        let routing_key =
-            cx.new(|cx| InputState::new(window, cx).default_value(queue.name.clone()));
+        let (vhost, exchange_name, key) = match target {
+            PublishTarget::Queue(queue) => (queue.vhost, String::new(), queue.name),
+            PublishTarget::Exchange(exchange) => (exchange.vhost, exchange.name, String::new()),
+        };
+        let exchange = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("common.default_exchange"))
+                .default_value(exchange_name)
+        });
+        let routing_key = cx.new(|cx| InputState::new(window, cx).default_value(key));
         let content_type = cx.new(|cx| {
             InputState::new(window, cx).placeholder(t!("publish.content_type_placeholder"))
         });
@@ -57,7 +72,7 @@ impl PublishForm {
         payload.update(cx, |input, cx| input.focus(window, cx));
         Self {
             profile,
-            vhost: queue.vhost.clone(),
+            vhost,
             exchange,
             routing_key,
             content_type,
