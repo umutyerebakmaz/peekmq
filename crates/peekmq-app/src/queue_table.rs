@@ -306,16 +306,10 @@ impl TableDelegate for QueueTable {
             },
 
             Some(Row::Queue(q)) => match c {
-                Col::Name => h_flex()
-                    .gap_2()
+                Col::Name => div()
+                    .pl_5()
                     .overflow_hidden()
-                    .child(div().pl_5().child(q.name.clone()))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(q.node.clone()),
-                    )
+                    .child(q.name.clone())
                     .into_any_element(),
                 Col::State => {
                     let dot = match q.health() {
