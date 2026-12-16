@@ -2183,3 +2183,560 @@ definitions.error.not_definitions:
   de: Die Datei ist kein RabbitMQ-Definitionsexport.
   ru: Файл не является экспортом определений RabbitMQ.
   zh-CN: 该文件不是 RabbitMQ 定义导出文件。
+
+# ------------------------------------------------------------ admin
+page.admin:
+  en: Admin
+  de: Verwaltung
+  ru: Администрирование
+  zh-CN: 管理
+admin.users:
+  en: Users
+  de: Benutzer
+  ru: Пользователи
+  zh-CN: 用户
+admin.vhosts:
+  en: Virtual hosts
+  de: Virtuelle Hosts
+  ru: Виртуальные хосты
+  zh-CN: 虚拟主机
+admin.reload:
+  en: Reload
+  de: Neu laden
+  ru: Обновить
+  zh-CN: 重新加载
+admin.loading:
+  en: Loading…
+  de: Wird geladen…
+  ru: Загрузка…
+  zh-CN: 正在加载…
+admin.load_failed:
+  en: "Could not read users and virtual hosts: %{reason}"
+  de: "Benutzer und virtuelle Hosts konnten nicht gelesen werden: %{reason}"
+  ru: "Не удалось прочитать пользователей и виртуальные хосты: %{reason}"
+  zh-CN: 无法读取用户和虚拟主机：%{reason}
+admin.add:
+  en: Add
+  de: Hinzufügen
+  ru: Добавить
+  zh-CN: 添加
+admin.edit:
+  en: Edit
+  de: Bearbeiten
+  ru: Изменить
+  zh-CN: 编辑
+admin.remove:
+  en: Remove
+  de: Entfernen
+  ru: Убрать
+  zh-CN: 移除
+common.save:
+  en: Save
+  de: Speichern
+  ru: Сохранить
+  zh-CN: 保存
+access.error.empty_name:
+  en: Enter a name.
+  de: Geben Sie einen Namen ein.
+  ru: Введите имя.
+  zh-CN: 请输入名称。
+access.error.empty_password:
+  en: Enter a password.
+  de: Geben Sie ein Passwort ein.
+  ru: Введите пароль.
+  zh-CN: 请输入密码。
+access.error.tag_comma:
+  en: Tags cannot contain commas.
+  de: Tags dürfen keine Kommas enthalten.
+  ru: Теги не могут содержать запятые.
+  zh-CN: 标签不能包含逗号。
+access.error.no_vhost:
+  en: Choose a virtual host.
+  de: Wählen Sie einen virtuellen Host.
+  ru: Выберите виртуальный хост.
+  zh-CN: 请选择虚拟主机。
+access.error.no_exchange:
+  en: Enter an exchange.
+  de: Geben Sie einen Exchange ein.
+  ru: Введите обменник.
+  zh-CN: 请输入交换机。
+access.own_warning:
+  en: PeekMQ is signed in as this user and may lose access.
+  de: PeekMQ ist als dieser Benutzer angemeldet und verliert womöglich den Zugriff.
+  ru: PeekMQ работает от имени этого пользователя и может потерять доступ.
+  zh-CN: PeekMQ 正以该用户登录，可能会失去访问权限。
+
+user.new:
+  en: New user
+  de: Neuer Benutzer
+  ru: Новый пользователь
+  zh-CN: 新建用户
+user.edit_title:
+  en: "User %{name}"
+  de: "Benutzer %{name}"
+  ru: "Пользователь %{name}"
+  zh-CN: 用户 %{name}
+user.name:
+  en: Name
+  de: Name
+  ru: Имя
+  zh-CN: 名称
+user.name_placeholder:
+  en: e.g. orders-service
+  de: z. B. orders-service
+  ru: например, orders-service
+  zh-CN: 例如 orders-service
+user.password:
+  en: Password
+  de: Passwort
+  ru: Пароль
+  zh-CN: 密码
+user.password_keep:
+  en: Leave empty to keep the current password
+  de: Leer lassen, um das aktuelle Passwort zu behalten
+  ru: Оставьте пустым, чтобы сохранить текущий пароль
+  zh-CN: 留空则保留当前密码
+user.password_hint:
+  en: Open connections stay open.
+  de: Offene Verbindungen bleiben bestehen.
+  ru: Открытые подключения не закрываются.
+  zh-CN: 已打开的连接保持不变。
+user.own_title:
+  en: You are signed in as this user
+  de: Sie sind als dieser Benutzer angemeldet
+  ru: Вы вошли под этим пользователем
+  zh-CN: 你正以该用户登录
+user.own_warning:
+  en: After changing the password or removing the administrator tag, connect again in Settings.
+  de: Nach einer Passwortänderung oder ohne das Tag administrator verbinden Sie sich in den Einstellungen neu.
+  ru: После смены пароля или снятия тега administrator подключитесь заново в настройках.
+  zh-CN: 修改密码或移除 administrator 标签后，请在设置中重新连接。
+user.tags:
+  en: Tags
+  de: Tags
+  ru: Теги
+  zh-CN: 标签
+user.tags_hint:
+  en: What the user may do in the Management UI and API
+  de: Was der Benutzer in der Management-Oberfläche und API darf
+  ru: Что пользователю разрешено в Management UI и API
+  zh-CN: 用户在管理界面和 API 中的权限
+user.other_tags:
+  en: Other tags
+  de: Weitere Tags
+  ru: Другие теги
+  zh-CN: 其他标签
+user.other_tags_placeholder:
+  en: Comma-separated
+  de: Durch Kommas getrennt
+  ru: Через запятую
+  zh-CN: 以逗号分隔
+user.no_tags:
+  en: None
+  de: Keine
+  ru: Нет
+  zh-CN: 无
+user.has_password:
+  en: Password
+  de: Passwort
+  ru: Пароль
+  zh-CN: 密码
+user.signed_in:
+  en: PeekMQ is signed in as this user
+  de: PeekMQ ist als dieser Benutzer angemeldet
+  ru: PeekMQ работает от имени этого пользователя
+  zh-CN: PeekMQ 正以该用户登录
+user.create:
+  en: Create user
+  de: Benutzer anlegen
+  ru: Создать пользователя
+  zh-CN: 创建用户
+user.created:
+  en: "User %{name} created."
+  de: "Benutzer %{name} angelegt."
+  ru: "Пользователь %{name} создан."
+  zh-CN: 已创建用户 %{name}。
+user.saved:
+  en: "User %{name} saved."
+  de: "Benutzer %{name} gespeichert."
+  ru: "Пользователь %{name} сохранён."
+  zh-CN: 已保存用户 %{name}。
+user.delete_title:
+  en: "Delete user %{name}?"
+  de: "Benutzer %{name} löschen?"
+  ru: "Удалить пользователя %{name}?"
+  zh-CN: 删除用户 %{name}？
+user.delete_description:
+  en: The user, its permissions and limits are deleted, and the broker closes its open connections. This cannot be undone.
+  de: Der Benutzer, seine Berechtigungen und Limits werden gelöscht, und der Broker schließt seine offenen Verbindungen. Das lässt sich nicht rückgängig machen.
+  ru: Пользователь, его права и лимиты будут удалены, а брокер закроет его открытые подключения. Это нельзя отменить.
+  zh-CN: 将删除该用户及其权限和限制，代理会关闭其已打开的连接。此操作无法撤销。
+user.delete_ok:
+  en: Delete user
+  de: Benutzer löschen
+  ru: Удалить пользователя
+  zh-CN: 删除用户
+user.deleted:
+  en: "User %{name} deleted."
+  de: "Benutzer %{name} gelöscht."
+  ru: "Пользователь %{name} удалён."
+  zh-CN: 已删除用户 %{name}。
+user.missing:
+  en: "There is no user named %{name}."
+  de: "Es gibt keinen Benutzer namens %{name}."
+  ru: "Пользователя %{name} нет."
+  zh-CN: 不存在名为 %{name} 的用户。
+
+permission.section:
+  en: Permissions
+  de: Berechtigungen
+  ru: Права
+  zh-CN: 权限
+permission.configure:
+  en: Configure
+  de: Konfigurieren
+  ru: Настройка
+  zh-CN: 配置
+permission.write:
+  en: Write
+  de: Schreiben
+  ru: Запись
+  zh-CN: 写入
+permission.read:
+  en: Read
+  de: Lesen
+  ru: Чтение
+  zh-CN: 读取
+permission.configure_hint:
+  en: Declare and delete queues and exchanges
+  de: Queues und Exchanges anlegen und löschen
+  ru: Объявлять и удалять очереди и обменники
+  zh-CN: 声明和删除队列与交换机
+permission.write_hint:
+  en: Publish to exchanges, bind to queues
+  de: An Exchanges senden, an Queues binden
+  ru: Публиковать в обменники, привязывать очереди
+  zh-CN: 向交换机发布，绑定到队列
+permission.read_hint:
+  en: Consume from queues, bind from exchanges
+  de: Aus Queues lesen, von Exchanges binden
+  ru: Читать из очередей, привязывать от обменников
+  zh-CN: 从队列消费，从交换机绑定
+permission.regex_placeholder:
+  en: Regular expression
+  de: Regulärer Ausdruck
+  ru: Регулярное выражение
+  zh-CN: 正则表达式
+permission.regex_help:
+  en: Each field is a regular expression on resource names. ".*" allows all, an empty field allows none.
+  de: Jedes Feld ist ein regulärer Ausdruck auf Ressourcennamen. ".*" erlaubt alles, ein leeres Feld nichts.
+  ru: Каждое поле — регулярное выражение для имён ресурсов. ".*" разрешает всё, пустое поле — ничего.
+  zh-CN: 每个字段都是匹配资源名称的正则表达式。".*" 允许全部，留空则全部禁止。
+permission.nothing:
+  en: (nothing)
+  de: (nichts)
+  ru: (ничего)
+  zh-CN: （无）
+permission.none_for_user:
+  en: This user has no access to any virtual host.
+  de: Dieser Benutzer hat auf keinen virtuellen Host Zugriff.
+  ru: У этого пользователя нет доступа ни к одному виртуальному хосту.
+  zh-CN: 该用户无权访问任何虚拟主机。
+permission.none_in_vhost:
+  en: No user has access to this virtual host.
+  de: Kein Benutzer hat Zugriff auf diesen virtuellen Host.
+  ru: Ни у одного пользователя нет доступа к этому виртуальному хосту.
+  zh-CN: 没有用户可访问此虚拟主机。
+permission.none_left:
+  en: Every choice already has a permission; edit it instead.
+  de: Für jede Auswahl gibt es schon eine Berechtigung; bearbeiten Sie diese.
+  ru: Для каждого варианта права уже заданы; измените их.
+  zh-CN: 所有选项都已有权限，请改为编辑。
+permission.add_for_user:
+  en: "Give %{user} access"
+  de: "Zugriff für %{user}"
+  ru: "Доступ для %{user}"
+  zh-CN: 为 %{user} 授予访问权限
+permission.add_for_vhost:
+  en: "Give access to %{vhost}"
+  de: "Zugriff auf %{vhost} geben"
+  ru: "Доступ к %{vhost}"
+  zh-CN: 授予对 %{vhost} 的访问权限
+permission.edit_title:
+  en: "Permissions of %{user} in %{vhost}"
+  de: "Berechtigungen von %{user} in %{vhost}"
+  ru: "Права %{user} в %{vhost}"
+  zh-CN: "%{user} 在 %{vhost} 中的权限"
+permission.saved:
+  en: "Permissions of %{user} in %{vhost} saved."
+  de: "Berechtigungen von %{user} in %{vhost} gespeichert."
+  ru: "Права %{user} в %{vhost} сохранены."
+  zh-CN: 已保存 %{user} 在 %{vhost} 中的权限。
+permission.remove_title:
+  en: "Remove access of %{user} to %{vhost}?"
+  de: "Zugriff von %{user} auf %{vhost} entfernen?"
+  ru: "Убрать доступ %{user} к %{vhost}?"
+  zh-CN: 移除 %{user} 对 %{vhost} 的访问权限？
+permission.remove_description:
+  en: The user can no longer open connections to this virtual host. Connections already open are not closed.
+  de: Der Benutzer kann keine Verbindungen zu diesem virtuellen Host mehr öffnen. Bestehende Verbindungen bleiben offen.
+  ru: Пользователь больше не сможет подключаться к этому виртуальному хосту. Уже открытые подключения не закрываются.
+  zh-CN: 该用户将无法再连接到此虚拟主机。已打开的连接不会关闭。
+permission.remove_ok:
+  en: Remove
+  de: Entfernen
+  ru: Убрать
+  zh-CN: 移除
+permission.removed:
+  en: "Access of %{user} to %{vhost} removed."
+  de: "Zugriff von %{user} auf %{vhost} entfernt."
+  ru: "Доступ %{user} к %{vhost} убран."
+  zh-CN: 已移除 %{user} 对 %{vhost} 的访问权限。
+
+topic.section:
+  en: Topic permissions
+  de: Topic-Berechtigungen
+  ru: Права на топики
+  zh-CN: 主题权限
+topic.none:
+  en: No topic permissions. Routing keys are not restricted.
+  de: Keine Topic-Berechtigungen. Routing Keys sind nicht eingeschränkt.
+  ru: Прав на топики нет. Ключи маршрутизации не ограничены.
+  zh-CN: 没有主题权限，路由键不受限制。
+topic.add_title:
+  en: "Topic permission for %{user}"
+  de: "Topic-Berechtigung für %{user}"
+  ru: "Право на топики для %{user}"
+  zh-CN: "%{user} 的主题权限"
+topic.exchange:
+  en: Exchange
+  de: Exchange
+  ru: Обменник
+  zh-CN: 交换机
+topic.exchange_hint:
+  en: A topic exchange that exists
+  de: Ein vorhandener Topic-Exchange
+  ru: Существующий обменник типа topic
+  zh-CN: 已存在的主题交换机
+topic.write_hint:
+  en: Routing keys the user may publish with
+  de: Routing Keys, mit denen der Benutzer senden darf
+  ru: Ключи маршрутизации для публикации
+  zh-CN: 用户可用于发布的路由键
+topic.read_hint:
+  en: Routing keys the user may bind and consume with
+  de: Routing Keys, mit denen der Benutzer binden und lesen darf
+  ru: Ключи маршрутизации для привязки и чтения
+  zh-CN: 用户可用于绑定和消费的路由键
+topic.saved:
+  en: "Topic permission on %{exchange} in %{vhost} saved."
+  de: "Topic-Berechtigung für %{exchange} in %{vhost} gespeichert."
+  ru: "Право на топики для %{exchange} в %{vhost} сохранено."
+  zh-CN: 已保存 %{vhost} 中 %{exchange} 的主题权限。
+topic.remove_title:
+  en: "Remove the topic permission on %{exchange} in %{vhost}?"
+  de: "Topic-Berechtigung für %{exchange} in %{vhost} entfernen?"
+  ru: "Убрать право на топики для %{exchange} в %{vhost}?"
+  zh-CN: 移除 %{vhost} 中 %{exchange} 的主题权限？
+topic.remove_description:
+  en: Without it the user's routing keys on this exchange are no longer restricted by this rule.
+  de: Danach schränkt diese Regel die Routing Keys des Benutzers auf diesem Exchange nicht mehr ein.
+  ru: После этого правило больше не ограничивает ключи маршрутизации пользователя на этом обменнике.
+  zh-CN: 移除后，该规则将不再限制用户在此交换机上的路由键。
+topic.removed:
+  en: "Topic permission on %{exchange} in %{vhost} removed."
+  de: "Topic-Berechtigung für %{exchange} in %{vhost} entfernt."
+  ru: "Право на топики для %{exchange} в %{vhost} убрано."
+  zh-CN: 已移除 %{vhost} 中 %{exchange} 的主题权限。
+
+limit.section:
+  en: Limits
+  de: Limits
+  ru: Лимиты
+  zh-CN: 限制
+limit.max_connections:
+  en: Max. connections
+  de: Max. Verbindungen
+  ru: Макс. подключений
+  zh-CN: 最大连接数
+limit.max_channels:
+  en: Max. channels
+  de: Max. Kanäle
+  ru: Макс. каналов
+  zh-CN: 最大通道数
+limit.max_queues:
+  en: Max. queues
+  de: Max. Queues
+  ru: Макс. очередей
+  zh-CN: 最大队列数
+limit.none:
+  en: No limit
+  de: Kein Limit
+  ru: Без ограничений
+  zh-CN: 不限制
+limit.help:
+  en: Leave a field empty for no limit. 0 allows none.
+  de: Ein leeres Feld bedeutet kein Limit. 0 erlaubt keine.
+  ru: Пустое поле — без ограничений. 0 не разрешает ни одного.
+  zh-CN: 留空表示不限制，0 表示不允许。
+limit.error.number:
+  en: Limits are whole numbers.
+  de: Limits sind ganze Zahlen.
+  ru: Лимиты — целые числа.
+  zh-CN: 限制必须为整数。
+limit.user_title:
+  en: "Limits of %{name}"
+  de: "Limits von %{name}"
+  ru: "Лимиты %{name}"
+  zh-CN: "%{name} 的限制"
+limit.vhost_title:
+  en: "Limits of %{name}"
+  de: "Limits von %{name}"
+  ru: "Лимиты %{name}"
+  zh-CN: "%{name} 的限制"
+limit.saved:
+  en: Limits saved.
+  de: Limits gespeichert.
+  ru: Лимиты сохранены.
+  zh-CN: 已保存限制。
+
+vhost.new:
+  en: New virtual host
+  de: Neuer virtueller Host
+  ru: Новый виртуальный хост
+  zh-CN: 新建虚拟主机
+vhost.edit_title:
+  en: "Virtual host %{name}"
+  de: "Virtueller Host %{name}"
+  ru: "Виртуальный хост %{name}"
+  zh-CN: 虚拟主机 %{name}
+vhost.name:
+  en: Name
+  de: Name
+  ru: Имя
+  zh-CN: 名称
+vhost.name_placeholder:
+  en: e.g. orders
+  de: z. B. orders
+  ru: например, orders
+  zh-CN: 例如 orders
+vhost.description:
+  en: Description
+  de: Beschreibung
+  ru: Описание
+  zh-CN: 描述
+vhost.tags:
+  en: Tags
+  de: Tags
+  ru: Теги
+  zh-CN: 标签
+vhost.tags_hint:
+  en: Comma-separated
+  de: Durch Kommas getrennt
+  ru: Через запятую
+  zh-CN: 以逗号分隔
+vhost.tags_placeholder:
+  en: e.g. production, eu
+  de: z. B. production, eu
+  ru: например, production, eu
+  zh-CN: 例如 production, eu
+vhost.default_queue_type:
+  en: Default queue type
+  de: Standard-Queue-Typ
+  ru: Тип очереди по умолчанию
+  zh-CN: 默认队列类型
+vhost.default_queue_type_hint:
+  en: For queues declared without a type
+  de: Für Queues, die ohne Typ angelegt werden
+  ru: Для очередей, объявленных без типа
+  zh-CN: 用于未指定类型而声明的队列
+vhost.tracing:
+  en: Message tracing (firehose)
+  de: Nachrichten-Tracing (Firehose)
+  ru: Трассировка сообщений (firehose)
+  zh-CN: 消息追踪（firehose）
+vhost.protected:
+  en: Protected from deletion
+  de: Vor Löschen geschützt
+  ru: Защищён от удаления
+  zh-CN: 禁止删除
+vhost.protected_tooltip:
+  en: The broker protects this virtual host from deletion.
+  de: Der Broker schützt diesen virtuellen Host vor dem Löschen.
+  ru: Брокер защищает этот виртуальный хост от удаления.
+  zh-CN: 代理禁止删除此虚拟主机。
+vhost.delete_tooltip:
+  en: Delete this virtual host and everything in it
+  de: Diesen virtuellen Host mit allem Inhalt löschen
+  ru: Удалить этот виртуальный хост со всем содержимым
+  zh-CN: 删除此虚拟主机及其全部内容
+vhost.nodes:
+  en: Nodes
+  de: Knoten
+  ru: Узлы
+  zh-CN: 节点
+vhost.restart:
+  en: Restart
+  de: Neu starten
+  ru: Перезапустить
+  zh-CN: 重启
+vhost.restart_title:
+  en: "Restart %{name} on %{node}?"
+  de: "%{name} auf %{node} neu starten?"
+  ru: "Перезапустить %{name} на %{node}?"
+  zh-CN: 在 %{node} 上重启 %{name}？
+vhost.restart_description:
+  en: The virtual host stopped on this node. Restarting it lets clients connect to it there again.
+  de: Der virtuelle Host ist auf diesem Knoten gestoppt. Nach dem Neustart können sich Clients dort wieder verbinden.
+  ru: Виртуальный хост остановлен на этом узле. После перезапуска клиенты снова смогут к нему подключаться.
+  zh-CN: 此虚拟主机已在该节点上停止。重启后客户端可再次在此连接。
+vhost.restart_ok:
+  en: Restart
+  de: Neu starten
+  ru: Перезапустить
+  zh-CN: 重启
+vhost.restarted:
+  en: "%{name} restarted on %{node}."
+  de: "%{name} auf %{node} neu gestartet."
+  ru: "%{name} перезапущен на %{node}."
+  zh-CN: 已在 %{node} 上重启 %{name}。
+vhost.create:
+  en: Create virtual host
+  de: Virtuellen Host anlegen
+  ru: Создать виртуальный хост
+  zh-CN: 创建虚拟主机
+vhost.created:
+  en: "Virtual host %{name} created."
+  de: "Virtueller Host %{name} angelegt."
+  ru: "Виртуальный хост %{name} создан."
+  zh-CN: 已创建虚拟主机 %{name}。
+vhost.saved:
+  en: "Virtual host %{name} saved."
+  de: "Virtueller Host %{name} gespeichert."
+  ru: "Виртуальный хост %{name} сохранён."
+  zh-CN: 已保存虚拟主机 %{name}。
+vhost.delete_title:
+  en: "Delete virtual host %{name}?"
+  de: "Virtuellen Host %{name} löschen?"
+  ru: "Удалить виртуальный хост %{name}?"
+  zh-CN: 删除虚拟主机 %{name}？
+vhost.delete_description:
+  en: Every queue, exchange, binding, policy and permission in it is deleted, with all messages, and its connections are closed. This cannot be undone.
+  de: Alle Queues, Exchanges, Bindings, Policies und Berechtigungen darin werden mit allen Nachrichten gelöscht und seine Verbindungen geschlossen. Das lässt sich nicht rückgängig machen.
+  ru: Все очереди, обменники, привязки, политики и права в нём будут удалены вместе со всеми сообщениями, а его подключения закрыты. Это нельзя отменить.
+  zh-CN: 其中的所有队列、交换机、绑定、策略和权限都将连同全部消息一起删除，其连接也会关闭。此操作无法撤销。
+vhost.delete_messages:
+  en: "Messages: %{count}"
+  de: "Nachrichten: %{count}"
+  ru: "Сообщений: %{count}"
+  zh-CN: 消息数：%{count}
+vhost.delete_ok:
+  en: Delete virtual host
+  de: Virtuellen Host löschen
+  ru: Удалить виртуальный хост
+  zh-CN: 删除虚拟主机
+vhost.deleted:
+  en: "Virtual host %{name} deleted."
+  de: "Virtueller Host %{name} gelöscht."
+  ru: "Виртуальный хост %{name} удалён."
+  zh-CN: 已删除虚拟主机 %{name}。

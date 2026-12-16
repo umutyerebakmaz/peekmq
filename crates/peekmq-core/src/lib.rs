@@ -3,6 +3,7 @@
 //! This crate knows nothing about the UI: it talks to RabbitMQ through the
 //! Management HTTP API and returns plain data types the app renders.
 
+mod access;
 mod actions;
 mod api;
 mod bindings;
@@ -20,6 +21,12 @@ mod peek;
 mod queues;
 mod tap;
 
+pub use access::{
+    AccessData, AccessInputError, KNOWN_USER_TAGS, LimitKind, LimitTarget, Limits, Permission,
+    TopicPermission, UserInfo, UserInput, VhostInfo, VhostInput, clean_tags, clear_permission,
+    clear_topic_permission, delete_user, delete_vhost, load_access, restart_vhost, save_user,
+    save_vhost, set_limit, set_permission, set_topic_permission,
+};
 pub use actions::{
     NewQueue, QueueInputError, QueueType, create_queue, delete_queue, list_vhosts, purge_queue,
 };
@@ -132,6 +139,10 @@ pub enum CoreError {
     ConnectionMissing(String),
     #[error("no channel named \"{0}\"")]
     ChannelMissing(String),
+    #[error("invalid input: {0}")]
+    Access(AccessInputError),
+    #[error("no user named \"{0}\"")]
+    UserMissing(String),
     #[error("{0}")]
     Amqp(String),
     /// Only streams can be read without consuming; carries the actual type.

@@ -1,5 +1,7 @@
 //! The main window: title bar with search, tabs, page content and status bar.
 
+mod access;
+mod access_forms;
 mod binding_form;
 mod clients;
 mod close_connection;
@@ -37,6 +39,7 @@ use peekmq_core::{
     QueueKey, Snapshot, SnapshotExtras,
 };
 
+use access::AccessPage;
 use clients::{ChannelTable, ClientKind, ConnectionTable, Loaded};
 use exchanges::ExchangeDetailState;
 use message_view::MessageView;
@@ -80,17 +83,19 @@ enum Page {
     Exchanges,
     Connections,
     Channels,
+    Admin,
     Settings,
     About,
 }
 
 impl Page {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Overview,
         Self::Queues,
         Self::Exchanges,
         Self::Connections,
         Self::Channels,
+        Self::Admin,
         Self::Settings,
         Self::About,
     ];
@@ -102,6 +107,7 @@ impl Page {
             Self::Exchanges => t!("page.exchanges"),
             Self::Connections => t!("page.connections"),
             Self::Channels => t!("page.channels"),
+            Self::Admin => t!("page.admin"),
             Self::Settings => t!("page.settings"),
             Self::About => t!("page.about"),
         }
@@ -112,7 +118,7 @@ impl Page {
     fn is_list(self) -> bool {
         matches!(
             self,
-            Self::Queues | Self::Exchanges | Self::Connections | Self::Channels
+            Self::Queues | Self::Exchanges | Self::Connections | Self::Channels | Self::Admin
         )
     }
 }
@@ -198,6 +204,7 @@ pub struct PeekMq {
     exchange_table: Entity<TableState<ExchangeTable>>,
     connection_table: Entity<ConnectionTable>,
     channel_table: Entity<ChannelTable>,
+    access: Entity<AccessPage>,
     page: Page,
     settings: Settings,
     link: Link,
@@ -255,6 +262,7 @@ impl PeekMq {
         let exchange_table = cx.new(|cx| TableState::new(ExchangeTable::default(), window, cx));
         let connection_table = cx.new(|cx| TableState::new(ListTable::default(), window, cx));
         let channel_table = cx.new(|cx| TableState::new(ListTable::default(), window, cx));
+        let access = cx.new(|cx| AccessPage::new(window, cx));
         let get_count = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value("5")
@@ -286,10 +294,12 @@ impl PeekMq {
                     cx.notify();
                 });
                 this.channel_table.update(cx, |table, cx| {
-                    table.delegate_mut().set_query(query);
+                    table.delegate_mut().set_query(query.clone());
                     table.refresh(cx);
                     cx.notify();
                 });
+                this.access
+                    .update(cx, |access, cx| access.set_query(query, cx));
                 // Search filters the list on screen; elsewhere it shows queues.
                 if !this.page.is_list() {
                     this.page = Page::Queues;
@@ -339,6 +349,7 @@ impl PeekMq {
             exchange_table,
             connection_table,
             channel_table,
+            access,
             page: Page::Queues,
             settings: Settings::default(),
             link: Link::Disconnected,
@@ -440,6 +451,13 @@ impl PeekMq {
         self.histories.clear();
         self.connected_at = Instant::now();
         self.link = Link::Connecting;
+        let profile = self.profile.clone();
+        self.access.update(cx, |access, cx| {
+            access.set_profile(profile, cx);
+            if self.page == Page::Admin {
+                access.load(cx);
+            }
+        });
         self.start_polling(cx);
     }
 
@@ -460,6 +478,8 @@ impl PeekMq {
         self.selected_channel = None;
         self._channel_load = None;
         self.link = Link::Disconnected;
+        self.access
+            .update(cx, |access, cx| access.set_profile(None, cx));
         self.connection_table.update(cx, |table, cx| {
             table.delegate_mut().clear();
             table.refresh(cx);
@@ -523,6 +543,9 @@ impl PeekMq {
     fn set_page(&mut self, page: Page, cx: &mut Context<Self>) {
         let refresh = page != self.page
             && matches!(page, Page::Overview | Page::Connections | Page::Channels);
+        if page == Page::Admin && self.page != Page::Admin {
+            self.access.update(cx, |access, cx| access.load(cx));
+        }
         self.page = page;
         if refresh {
             // Read that page's list now instead of at the next tick.
@@ -599,6 +622,8 @@ impl PeekMq {
         self.connection_table
             .update(cx, |table, cx| table.refresh(cx));
         self.channel_table.update(cx, |table, cx| table.refresh(cx));
+        self.access
+            .update(cx, |access, cx| access.refresh_tables(cx));
         cx.refresh_windows();
     }
 
@@ -1066,6 +1091,10 @@ impl Render for PeekMq {
             Page::Exchanges => self.render_exchanges(cx),
             Page::Connections => self.render_client_page(ClientKind::Connection, cx),
             Page::Channels => self.render_client_page(ClientKind::Channel, cx),
+            Page::Admin if self.snapshot.is_none() => {
+                self.render_connect_form(cx).into_any_element()
+            }
+            Page::Admin => self.access.clone().into_any_element(),
         };
 
         v_flex()
