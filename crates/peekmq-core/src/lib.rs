@@ -4,10 +4,12 @@
 //! Management HTTP API and returns plain data types the app renders.
 
 mod cluster;
+mod features;
 mod history;
 mod queues;
 
 pub use cluster::ClusterSummary;
+pub use features::{FeatureSource, QueueFeature, queue_features};
 pub use history::MetricHistory;
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
 
