@@ -61,3 +61,45 @@ async fn loads_every_queue_detail_from_local_broker() {
         );
     }
 }
+
+#[tokio::test]
+#[ignore = "needs a local RabbitMQ with the management plugin"]
+async fn creates_purges_and_deletes_a_temporary_queue() {
+    use peekmq_core::{NewQueue, QueueKey, QueueType, create_queue, delete_queue, purge_queue};
+
+    let profile = ConnectionProfile::local_default();
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let queue = NewQueue {
+        vhost: "/".into(),
+        name: format!("peekmq-live-test-{nanos}"),
+        kind: QueueType::Quorum,
+        durable: true,
+        auto_delete: false,
+        message_ttl_ms: Some(60_000),
+        max_length: None,
+        dead_letter_exchange: None,
+        dead_letter_routing_key: None,
+    };
+    let key: QueueKey = queue.key();
+
+    create_queue(&profile, &queue).await.expect("create");
+    let again = create_queue(&profile, &queue).await;
+    assert!(again.is_err(), "creating it twice is refused");
+
+    let detail = peekmq_core::load_queue_detail(&profile, &key)
+        .await
+        .expect("detail");
+    assert_eq!(detail.kind, "quorum");
+    assert!(detail.features.iter().any(|f| f.label == "TTL"));
+
+    purge_queue(&profile, &key).await.expect("purge");
+    delete_queue(&profile, &key).await.expect("delete");
+    assert!(
+        peekmq_core::load_queue_detail(&profile, &key)
+            .await
+            .is_err()
+    );
+}

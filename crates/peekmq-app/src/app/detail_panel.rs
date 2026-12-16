@@ -49,12 +49,40 @@ impl PeekMq {
                     ),
             )
             .child(
-                Button::new("close-detail")
-                    .ghost()
-                    .xsmall()
-                    .label("✕")
-                    .tooltip("Close (Esc)")
-                    .on_click(cx.listener(|this, _, _, cx| this.close_detail(cx))),
+                h_flex()
+                    .flex_none()
+                    .gap_1()
+                    .when(matches!(self.detail, DetailState::Ready(_)), |actions| {
+                        actions
+                            .child(
+                                Button::new("purge-queue")
+                                    .outline()
+                                    .xsmall()
+                                    .label("Purge")
+                                    .tooltip("Remove every ready message")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.confirm_purge(window, cx)
+                                    })),
+                            )
+                            .child(
+                                Button::new("delete-queue")
+                                    .danger()
+                                    .xsmall()
+                                    .label("Delete")
+                                    .tooltip("Delete the queue and its messages")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.confirm_delete(window, cx)
+                                    })),
+                            )
+                    })
+                    .child(
+                        Button::new("close-detail")
+                            .ghost()
+                            .xsmall()
+                            .label("✕")
+                            .tooltip("Close (Esc)")
+                            .on_click(cx.listener(|this, _, _, cx| this.close_detail(cx))),
+                    ),
             );
 
         let body: AnyElement = match &self.detail {
