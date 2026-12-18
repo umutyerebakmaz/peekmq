@@ -4,8 +4,21 @@ An open-source, native desktop client for RabbitMQ — for Windows, macOS and Li
 
 Built in Rust with [GPUI Kit](https://gpui-kit.com) (GPU-rendered UI, no Electron, no WebView).
 
-> **Status:** early prototype. It connects to a RabbitMQ node through the
-> Management HTTP API and lists its queues. Everything else is on the roadmap.
+> **Status:** first release, [v0.1.0](https://github.com/umutyerebakmaz/peekmq/releases/tag/v0.1.0).
+> It covers what the Management UI does day to day (overview, queues,
+> exchanges, connections, channels, admin) and shows messages without
+> consuming them. See the [changelog](CHANGELOG.md).
+
+## Download
+
+Archives for Windows, macOS (Apple silicon and Intel) and Linux are attached
+to each [release](https://github.com/umutyerebakmaz/peekmq/releases). The
+binaries are not signed yet:
+
+- **Windows:** SmartScreen may warn; choose "More info", then "Run anyway".
+- **macOS:** remove the quarantine flag once:
+  `xattr -d com.apple.quarantine peekmq`.
+- **Linux:** needs Vulkan, `libxkbcommon` and a Wayland or X11 session.
 
 ## Why
 
@@ -21,12 +34,16 @@ are closed source and paid. PeekMQ aims to be the free, open alternative.
 - [x] Metric cards with a one-minute history
 - [x] Queues grouped by vhost, search (Ctrl+F), heat-tinted backlog columns
 - [x] Light and dark themes, adjustable refresh interval
-- [ ] Saved connections, passwords in the OS keychain
-- [ ] Exchanges, bindings and a routing graph
+- [x] Interface in English, German, Russian and Simplified Chinese
+- [x] Overview: nodes, churn, ports, definitions export and import
 - [x] Peek at stream queues without consuming them (from the first message, the latest or an offset); JSON, text and hex views
 - [x] Watch classic and quorum queues live without touching them (a temporary queue copies their bindings)
+- [x] Publish messages, bindings, move between queues
+- [x] Exchanges, connections and channels
+- [x] Admin: users, virtual hosts, permissions, limits, policies, feature flags
+- [ ] Saved connections, passwords in the OS keychain
+- [ ] A routing graph
 - [ ] Dead-letter queues: inspect, filter, republish with throttling
-- [ ] Publish messages, move and replay
 - [ ] Multiple clusters side by side
 - [ ] More brokers: Kafka, NATS, MQTT, Redis Streams
 
