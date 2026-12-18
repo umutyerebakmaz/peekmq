@@ -1,12 +1,13 @@
 name: release
 
-# Builds the desktop app for every platform and attaches the archives to a
-# GitHub release when it is published. On pull requests that touch this file
-# it only builds, so a broken release build shows up before a tag exists.
+# Pushing a version tag (v0.1.0) builds the desktop app for every platform
+# and publishes a GitHub release with the archives, its notes taken from that
+# version's section of CHANGELOG.md. On pull requests that touch this file it
+# only builds, so a broken release build shows up before a tag exists.
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ["v*"]
   pull_request:
     paths:
       - .github/workflows/release.yml
@@ -34,8 +35,6 @@ jobs:
           - os: macos-latest
             target: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Install GPUI system libraries
@@ -51,7 +50,7 @@ jobs:
         id: package
         shell: bash
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           TARGET: ${{ matrix.target }}
         run: |
           version="${TAG:-dev}"
@@ -68,19 +67,40 @@ jobs:
             echo "file=$name.tar.gz" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Upload to the release
-        if: github.event_name == 'release'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-          FILE: ${{ steps.package.outputs.file }}
-        run: gh release upload "$TAG" "$FILE" --clobber
-
-      - name: Keep the archive as a workflow artifact
-        if: github.event_name != 'release'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.package.outputs.file }}
           path: ${{ steps.package.outputs.file }}
           retention-days: 7
+
+  publish:
+    name: publish release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      # The notes are the CHANGELOG section for this version, without its heading.
+      - name: Release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          awk -v v="$version" '
+            /^## \[/ { if (found) exit; if (index($0, "## [" v "]") == 1) { found = 1; next } }
+            /^\[[^]]+\]: / { next }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "No CHANGELOG.md section for $version"; exit 1; }
+          cat notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/* --title "PeekMQ $TAG" --notes-file notes.md --verify-tag
