@@ -4,6 +4,16 @@ All notable changes to PeekMQ are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Watch live: direct messages.** "Include direct messages" also shows
+  messages sent straight to a queue through the default exchange (as the
+  queue's Publish button and most clients' `sendToQueue` do). It asks first,
+  turns on the firehose tracer for the virtual host while watching and turns
+  it off again afterwards, unless it was already on.
+
 ## [0.1.0] - 2026-12-18
 
 The first release: a native desktop client for RabbitMQ on Windows, macOS

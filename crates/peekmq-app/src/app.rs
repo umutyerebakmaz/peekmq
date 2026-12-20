@@ -164,6 +164,8 @@ enum MessagesState {
         messages: Vec<MessageView>,
         received: usize,
         bindings: usize,
+        /// Messages sent straight to the queue are copied too (firehose).
+        direct: bool,
     },
     Failed(String),
 }
@@ -235,6 +237,8 @@ pub struct PeekMq {
     /// How many messages "Get messages" reads.
     get_count: Entity<InputState>,
     peek_from: PeekFrom,
+    /// Watch live also shows messages sent straight to the queue.
+    tap_direct: bool,
     /// The offset a stream peek starts at, for [`PeekFrom::Offset`].
     peek_offset: Entity<InputState>,
     _messages_load: Option<Task<()>>,
@@ -381,6 +385,7 @@ impl PeekMq {
             messages: MessagesState::Idle,
             get_count,
             peek_from: PeekFrom::First,
+            tap_direct: false,
             peek_offset,
             _messages_load: None,
             _poll: None,

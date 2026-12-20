@@ -5,9 +5,10 @@
 //! has read what that does and confirmed.
 
 use gpui_kit::component::{
-    ActiveTheme as _, Sizable as _, WindowExt as _,
+    ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
     alert::Alert,
     button::{Button, ButtonVariant, ButtonVariants as _},
+    checkbox::Checkbox,
     h_flex,
     input::Input,
     notification::Notification,
@@ -312,9 +313,38 @@ impl PeekMq {
         }));
     }
 
+    /// Starts watching live. Showing messages sent straight to the queue
+    /// turns on the virtual host's tracing, so that is confirmed first.
+    fn confirm_start_tap(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(key) = self.selected.clone() else {
+            return;
+        };
+        if !self.tap_direct {
+            self.start_tap(false, cx);
+            return;
+        }
+        let title = t!("tap.direct_confirm_title", vhost = key.vhost).to_string();
+        let description = t!("tap.direct_confirm_description").to_string();
+        let view = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let view = view.clone();
+            alert
+                .title(title.clone())
+                .description(description.clone())
+                .ok_text(t!("tap.direct_confirm_ok"))
+                .ok_variant(ButtonVariant::Warning)
+                .cancel_text(t!("common.cancel"))
+                .show_cancel(true)
+                .on_ok(move |_, _, cx| {
+                    let _ = view.update(cx, |this, cx| this.start_tap(true, cx));
+                    true
+                })
+        });
+    }
+
     /// Starts copying new messages routed to the selected queue into a
     /// temporary queue of our own. The selected queue is not touched.
-    fn start_tap(&mut self, cx: &mut Context<Self>) {
+    fn start_tap(&mut self, direct: bool, cx: &mut Context<Self>) {
         let (Some(profile), Some(key)) = (self.profile.clone(), self.selected.clone()) else {
             return;
         };
@@ -324,7 +354,9 @@ impl PeekMq {
         let request = key.clone();
         let io = runtime().spawn(async move {
             let mut tap =
-                match peekmq_core::start_tap(&profile, &request, AmqpOptions::default()).await {
+                match peekmq_core::start_tap(&profile, &request, AmqpOptions::default(), direct)
+                    .await
+                {
                     Ok(tap) => tap,
                     Err(err) => {
                         let _ = tx.send(TapEvent::Failed(err)).await;
@@ -332,7 +364,7 @@ impl PeekMq {
                     }
                 };
             if tx
-                .send(TapEvent::Started(tap.bindings.len()))
+                .send(TapEvent::Started(tap.bindings.len(), tap.direct))
                 .await
                 .is_err()
             {
@@ -383,11 +415,12 @@ impl PeekMq {
     /// Applies one tap event; `false` once the tap has ended.
     fn on_tap_event(&mut self, event: TapEvent) -> bool {
         match event {
-            TapEvent::Started(bindings) => {
+            TapEvent::Started(bindings, direct) => {
                 self.messages = MessagesState::Live {
                     messages: Vec::new(),
                     received: 0,
                     bindings,
+                    direct,
                 };
                 true
             }
@@ -509,8 +542,16 @@ impl PeekMq {
                     .label(t!("tap.start"))
                     .small()
                     .primary()
-                    .on_click(cx.listener(|this, _, _, cx| this.start_tap(cx)))
+                    .on_click(cx.listener(|this, _, window, cx| this.confirm_start_tap(window, cx)))
             };
+            let direct = Checkbox::new("tap-direct")
+                .label(t!("tap.direct").to_string())
+                .checked(self.tap_direct)
+                .disabled(live)
+                .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                    this.tap_direct = *checked;
+                    cx.notify();
+                }));
             let controls = v_flex()
                 .gap_2()
                 .child(
@@ -525,7 +566,8 @@ impl PeekMq {
                     h_flex()
                         .gap_2()
                         .items_center()
-                        .justify_end()
+                        .child(direct)
+                        .child(div().flex_1())
                         .child(count)
                         .child(
                             Button::new("get-messages")
@@ -538,8 +580,16 @@ impl PeekMq {
                                 })),
                         ),
                 );
-            let notice = if let MessagesState::Live { bindings, .. } = &self.messages {
-                Alert::info("tap-info", t!("tap.info").to_string())
+            let notice = if let MessagesState::Live {
+                bindings, direct, ..
+            } = &self.messages
+            {
+                let info = if *direct {
+                    t!("tap.info_direct")
+                } else {
+                    t!("tap.info")
+                };
+                Alert::info("tap-info", info.to_string())
                     .title(t!("tap.info_title", bindings = bindings))
                     .small()
             } else {
@@ -611,7 +661,8 @@ fn muted(text: &str, cx: &App) -> AnyElement {
 const TAP_KEEP: usize = 500;
 
 enum TapEvent {
-    Started(usize),
+    /// Bindings copied, and whether direct messages are copied too.
+    Started(usize, bool),
     Message(Box<PeekedMessage>),
     Failed(CoreError),
 }
