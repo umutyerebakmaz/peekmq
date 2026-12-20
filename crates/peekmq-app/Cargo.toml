@@ -20,4 +20,4 @@ sys-locale.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }
 
 [build-dependencies]
-embed-resource = "3"
+embed-resource = "3.0.12"
