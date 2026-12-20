@@ -16,12 +16,15 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use peekmq_core::{BrokerOverview, ChurnStat, CoreError, DefinitionKind, ImportPlan, NodeInfo};
+use peekmq_core::{
+    BrokerOverview, ChurnStat, ClusterSummary, CoreError, DefinitionKind, ImportPlan,
+    MessageRateKind, NodeInfo,
+};
 use rust_i18n::t;
 
 use super::PeekMq;
 use super::detail_panel::section_title;
-use crate::{error_text, format, runtime};
+use crate::{error_text, format, metrics, runtime};
 
 /// `3 d 4 h`, `5 h 12 min`, `12 min`.
 pub fn uptime(ms: u64) -> String {
@@ -234,30 +237,39 @@ impl PeekMq {
                 .child(t!("detail.loading"))
                 .into_any_element();
         };
+        let cluster = &snapshot.cluster;
+        let exchanges = snapshot.exchanges.len() as u64;
+        // A centred, top-anchored column, like Settings and About, so wide
+        // windows do not leave the cards hugging the left edge.
         div()
             .id("overview-scroll")
             .size_full()
             .overflow_y_scroll()
             .child(
-                v_flex()
-                    .gap_3()
-                    .pb_4()
-                    .child(section_title(&t!("overview.nodes"), cx))
-                    .child(
-                        h_flex()
-                            .gap_3()
-                            .flex_wrap()
-                            .items_start()
-                            .children(broker.nodes.iter().map(|n| node_card(n, cx))),
-                    )
-                    .child(
-                        h_flex()
-                            .gap_3()
-                            .items_start()
-                            .child(churn_card(broker, cx))
-                            .child(ports_card(broker, cx))
-                            .child(self.definitions_card(cx)),
-                    ),
+                h_flex().w_full().items_start().justify_center().child(
+                    v_flex()
+                        .w_full()
+                        .max_w(px(MAX_WIDTH))
+                        .gap_3()
+                        .pb_4()
+                        .child(cluster_header(cluster, cx))
+                        .child(section_title(&t!("overview.totals"), cx))
+                        .child(metrics::cards(&self.histories, cx))
+                        .child(
+                            row()
+                                .child(counts_card(cluster, exchanges, cx))
+                                .child(rates_card(broker, cx)),
+                        )
+                        .child(section_title(&t!("overview.nodes"), cx))
+                        .children(broker.nodes.iter().map(|n| node_card(n, cx)))
+                        .child(section_title(&t!("overview.cluster"), cx))
+                        .child(
+                            row()
+                                .child(churn_card(broker, cx))
+                                .child(ports_card(broker, cx))
+                                .child(self.definitions_card(cx)),
+                        ),
+                ),
             )
             .into_any_element()
     }
@@ -266,7 +278,7 @@ impl PeekMq {
         let theme = cx.theme().clone();
         card(cx)
             .flex_1()
-            .min_w(px(260.))
+            .min_w(px(CARD_MIN_WIDTH))
             .child(card_title(&t!("overview.definitions"), cx))
             .child(
                 div()
@@ -305,6 +317,181 @@ impl PeekMq {
     }
 }
 
+/// The widest the Overview column grows.
+const MAX_WIDTH: f32 = 1280.;
+/// Cards in a row wrap below this width.
+const CARD_MIN_WIDTH: f32 = 300.;
+
+/// Cards side by side, equally tall, wrapping on narrow windows.
+fn row() -> Div {
+    h_flex().w_full().gap_3().flex_wrap().items_stretch()
+}
+
+fn cluster_header(cluster: &ClusterSummary, cx: &App) -> impl IntoElement {
+    let theme = cx.theme();
+    h_flex()
+        .pt_1()
+        .gap_3()
+        .items_baseline()
+        .flex_wrap()
+        .child(
+            div()
+                .text_xl()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(cluster.cluster_name.clone()),
+        )
+        .child(
+            div().text_sm().text_color(theme.muted_foreground).child(
+                t!(
+                    "overview.versions",
+                    rabbitmq = cluster.rabbitmq_version,
+                    erlang = cluster.erlang_version
+                )
+                .to_string(),
+            ),
+        )
+}
+
+/// A label on the left, a value on the right.
+fn stat_row(label: String, value: String, cx: &App) -> Div {
+    h_flex()
+        .gap_3()
+        .text_sm()
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_color(cx.theme().muted_foreground)
+                .child(label),
+        )
+        .child(value)
+}
+
+fn counts_card(cluster: &ClusterSummary, exchanges: u64, cx: &App) -> impl IntoElement {
+    let rows = [
+        (t!("page.connections"), cluster.connections),
+        (t!("page.channels"), cluster.channels),
+        (t!("page.exchanges"), exchanges),
+        (t!("page.queues"), cluster.queues),
+        (t!("metric.consumers"), cluster.consumers),
+        (t!("overview.messages_total"), cluster.messages),
+    ];
+    card(cx)
+        .flex_1()
+        .min_w(px(CARD_MIN_WIDTH))
+        .child(card_title(&t!("overview.counts"), cx))
+        .children(
+            rows.into_iter()
+                .map(|(label, value)| stat_row(label.into(), format::count(value), cx)),
+        )
+}
+
+fn rate_label(kind: MessageRateKind) -> String {
+    match kind {
+        MessageRateKind::Publish => t!("rate.publish"),
+        MessageRateKind::PublisherConfirm => t!("rate.publisher_confirm"),
+        MessageRateKind::DeliverManualAck => t!("rate.deliver_manual_ack"),
+        MessageRateKind::DeliverAutoAck => t!("rate.deliver_auto_ack"),
+        MessageRateKind::ConsumerAck => t!("rate.consumer_ack"),
+        MessageRateKind::Redelivered => t!("rate.redelivered"),
+        MessageRateKind::GetManualAck => t!("rate.get_manual_ack"),
+        MessageRateKind::GetAutoAck => t!("rate.get_auto_ack"),
+        MessageRateKind::GetEmpty => t!("rate.get_empty"),
+        MessageRateKind::UnroutableReturn => t!("rate.unroutable_return"),
+        MessageRateKind::UnroutableDrop => t!("rate.unroutable_drop"),
+        MessageRateKind::DiskRead => t!("rate.disk_read"),
+        MessageRateKind::DiskWrite => t!("rate.disk_write"),
+    }
+    .into()
+}
+
+/// The table header over a rate and a total column.
+fn rate_header(cx: &App) -> impl IntoElement {
+    h_flex()
+        .text_xs()
+        .text_color(cx.theme().muted_foreground)
+        .child(div().flex_1())
+        .child(div().w(px(70.)).text_right().child(t!("churn.rate")))
+        .child(div().w(px(90.)).text_right().child(t!("churn.total")))
+}
+
+fn rate_row(label: String, stat: ChurnStat, cx: &App) -> impl IntoElement {
+    h_flex()
+        .text_sm()
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_color(cx.theme().muted_foreground)
+                .child(label),
+        )
+        .child(div().w(px(70.)).text_right().child(format::rate(stat.rate)))
+        .child(
+            div()
+                .w(px(90.))
+                .text_right()
+                .child(format::count(stat.total)),
+        )
+}
+
+fn rates_card(broker: &BrokerOverview, cx: &App) -> impl IntoElement {
+    // Publish and consumer ack always show; the rest once they have moved,
+    // as a quiet broker would otherwise list a column of zeros.
+    let shown: Vec<_> = broker
+        .message_rates
+        .iter()
+        .filter(|(kind, stat)| {
+            matches!(
+                kind,
+                MessageRateKind::Publish | MessageRateKind::ConsumerAck
+            ) || stat.total > 0
+                || stat.rate > 0.0
+        })
+        .collect();
+    let hidden = shown.len() < broker.message_rates.len();
+    // Two columns side by side when there are many rows.
+    let split = if shown.len() > 2 {
+        shown.len().div_ceil(2)
+    } else {
+        shown.len()
+    };
+    let column = |items: &[&(MessageRateKind, ChurnStat)]| {
+        v_flex()
+            .flex_1()
+            .min_w(px(260.))
+            .gap_3()
+            .child(rate_header(cx))
+            .children(
+                items
+                    .iter()
+                    .map(|(kind, stat)| rate_row(rate_label(*kind), *stat, cx)),
+            )
+    };
+    card(cx)
+        .flex_grow(2.)
+        .flex_basis(relative(0.))
+        .min_w(px(CARD_MIN_WIDTH))
+        .child(card_title(&t!("overview.message_rates"), cx))
+        .child(
+            h_flex()
+                .gap_6()
+                .flex_wrap()
+                .items_start()
+                .child(column(&shown[..split]))
+                .when(split < shown.len(), |this| {
+                    this.child(column(&shown[split..]))
+                }),
+        )
+        .when(hidden, |this| {
+            this.child(
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(t!("overview.rates_hidden")),
+            )
+        })
+}
+
 fn card(cx: &App) -> Div {
     let theme = cx.theme();
     v_flex()
@@ -334,7 +521,7 @@ fn card_title(title: &str, cx: &App) -> impl IntoElement {
 }
 
 /// A labelled bar: `used` of `total`, red when `alarm`.
-fn meter(label: String, value: String, fraction: f64, alarm: bool, cx: &App) -> impl IntoElement {
+fn meter(label: String, value: String, fraction: f64, alarm: bool, cx: &App) -> Div {
     let theme = cx.theme();
     let fraction = fraction.clamp(0.0, 1.0) as f32;
     let color = if alarm {
@@ -345,10 +532,13 @@ fn meter(label: String, value: String, fraction: f64, alarm: bool, cx: &App) -> 
         theme.primary
     };
     v_flex()
+        .flex_1()
+        .min_w(px(200.))
         .gap_1()
         .child(
             h_flex()
                 .justify_between()
+                .gap_2()
                 .text_xs()
                 .child(div().text_color(theme.muted_foreground).child(label))
                 .child(value),
@@ -413,7 +603,7 @@ fn node_card(n: &NodeInfo, cx: &App) -> impl IntoElement {
     };
 
     card(cx)
-        .w(px(380.))
+        .w_full()
         .child(
             h_flex()
                 .justify_between()
@@ -455,59 +645,66 @@ fn node_card(n: &NodeInfo, cx: &App) -> impl IntoElement {
                 },
             )))
         })
-        .child(meter(
-            t!("node.memory").into(),
-            format!(
-                "{} / {}",
-                format::bytes(n.mem_used),
-                format::bytes(n.mem_limit)
-            ),
-            ratio(n.mem_used, n.mem_limit),
-            n.mem_alarm,
-            cx,
-        ))
-        .child(meter(
-            t!("node.disk").into(),
-            disk_value,
-            disk_fraction,
-            n.disk_free_alarm,
-            cx,
-        ))
-        .child(meter(
-            t!("node.fds").into(),
-            format!(
-                "{} / {}",
-                format::count(n.fd_used),
-                format::count(n.fd_total)
-            ),
-            ratio(n.fd_used, n.fd_total),
-            false,
-            cx,
-        ))
-        .when(n.sockets_total > 0, |this| {
-            this.child(meter(
-                t!("node.sockets").into(),
-                format!(
-                    "{} / {}",
-                    format::count(n.sockets_used),
-                    format::count(n.sockets_total)
-                ),
-                ratio(n.sockets_used, n.sockets_total),
-                false,
-                cx,
-            ))
-        })
-        .child(meter(
-            t!("node.processes").into(),
-            format!(
-                "{} / {}",
-                format::count(n.proc_used),
-                format::count(n.proc_total)
-            ),
-            ratio(n.proc_used, n.proc_total),
-            false,
-            cx,
-        ))
+        .child(
+            h_flex()
+                .gap_x_6()
+                .gap_y_3()
+                .flex_wrap()
+                .items_start()
+                .child(meter(
+                    t!("node.memory").into(),
+                    format!(
+                        "{} / {}",
+                        format::bytes(n.mem_used),
+                        format::bytes(n.mem_limit)
+                    ),
+                    ratio(n.mem_used, n.mem_limit),
+                    n.mem_alarm,
+                    cx,
+                ))
+                .child(meter(
+                    t!("node.disk").into(),
+                    disk_value,
+                    disk_fraction,
+                    n.disk_free_alarm,
+                    cx,
+                ))
+                .child(meter(
+                    t!("node.fds").into(),
+                    format!(
+                        "{} / {}",
+                        format::count(n.fd_used),
+                        format::count(n.fd_total)
+                    ),
+                    ratio(n.fd_used, n.fd_total),
+                    false,
+                    cx,
+                ))
+                .when(n.sockets_total > 0, |this| {
+                    this.child(meter(
+                        t!("node.sockets").into(),
+                        format!(
+                            "{} / {}",
+                            format::count(n.sockets_used),
+                            format::count(n.sockets_total)
+                        ),
+                        ratio(n.sockets_used, n.sockets_total),
+                        false,
+                        cx,
+                    ))
+                })
+                .child(meter(
+                    t!("node.processes").into(),
+                    format!(
+                        "{} / {}",
+                        format::count(n.proc_used),
+                        format::count(n.proc_total)
+                    ),
+                    ratio(n.proc_used, n.proc_total),
+                    false,
+                    cx,
+                )),
+        )
         .child(
             h_flex()
                 .gap_4()
@@ -520,7 +717,6 @@ fn node_card(n: &NodeInfo, cx: &App) -> impl IntoElement {
 }
 
 fn churn_card(broker: &BrokerOverview, cx: &App) -> impl IntoElement {
-    let theme = cx.theme();
     let c = &broker.churn;
     let rows: [(String, ChurnStat); 7] = [
         (
@@ -535,46 +731,28 @@ fn churn_card(broker: &BrokerOverview, cx: &App) -> impl IntoElement {
         (t!("churn.queues_deleted").into(), c.queues_deleted),
     ];
     card(cx)
-        .w(px(380.))
+        .flex_1()
+        .min_w(px(CARD_MIN_WIDTH))
         .child(card_title(&t!("overview.churn"), cx))
-        .child(
-            h_flex()
-                .text_xs()
-                .text_color(theme.muted_foreground)
-                .child(div().flex_1())
-                .child(div().w(px(70.)).text_right().child(t!("churn.rate")))
-                .child(div().w(px(80.)).text_right().child(t!("churn.total"))),
+        .child(rate_header(cx))
+        .children(
+            rows.into_iter()
+                .map(|(label, stat)| rate_row(label, stat, cx)),
         )
-        .children(rows.into_iter().map(|(label, stat)| {
-            h_flex()
-                .text_sm()
-                .child(
-                    div()
-                        .flex_1()
-                        .text_color(theme.muted_foreground)
-                        .child(label),
-                )
-                .child(div().w(px(70.)).text_right().child(format::rate(stat.rate)))
-                .child(
-                    div()
-                        .w(px(80.))
-                        .text_right()
-                        .child(format::count(stat.total)),
-                )
-        }))
 }
 
 fn ports_card(broker: &BrokerOverview, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let multi_node = broker.nodes.len() > 1;
     card(cx)
-        .w(px(380.))
+        .flex_1()
+        .min_w(px(CARD_MIN_WIDTH))
         .child(card_title(&t!("overview.ports"), cx))
         .children(broker.listeners.iter().map(|l| {
             h_flex()
                 .gap_2()
                 .text_sm()
-                .child(div().w(px(120.)).child(l.protocol.clone()))
+                .child(div().w(px(150.)).flex_none().child(l.protocol.clone()))
                 .child(
                     div()
                         .flex_1()

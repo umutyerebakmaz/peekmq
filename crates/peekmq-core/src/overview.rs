@@ -66,6 +66,62 @@ pub struct Churn {
     pub queues_deleted: ChurnStat,
 }
 
+/// A message counter the broker keeps cluster-wide, in the order the
+/// Management UI lists them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MessageRateKind {
+    Publish,
+    PublisherConfirm,
+    DeliverManualAck,
+    DeliverAutoAck,
+    ConsumerAck,
+    Redelivered,
+    GetManualAck,
+    GetAutoAck,
+    GetEmpty,
+    UnroutableReturn,
+    UnroutableDrop,
+    DiskRead,
+    DiskWrite,
+}
+
+impl MessageRateKind {
+    pub const ALL: [Self; 13] = [
+        Self::Publish,
+        Self::PublisherConfirm,
+        Self::DeliverManualAck,
+        Self::DeliverAutoAck,
+        Self::ConsumerAck,
+        Self::Redelivered,
+        Self::GetManualAck,
+        Self::GetAutoAck,
+        Self::GetEmpty,
+        Self::UnroutableReturn,
+        Self::UnroutableDrop,
+        Self::DiskRead,
+        Self::DiskWrite,
+    ];
+
+    /// The field in `message_stats`.
+    fn field(self) -> &'static str {
+        match self {
+            Self::Publish => "publish",
+            Self::PublisherConfirm => "confirm",
+            Self::DeliverManualAck => "deliver",
+            Self::DeliverAutoAck => "deliver_no_ack",
+            Self::ConsumerAck => "ack",
+            Self::Redelivered => "redeliver",
+            Self::GetManualAck => "get",
+            Self::GetAutoAck => "get_no_ack",
+            Self::GetEmpty => "get_empty",
+            Self::UnroutableReturn => "return_unroutable",
+            Self::UnroutableDrop => "drop_unroutable",
+            Self::DiskRead => "disk_reads",
+            Self::DiskWrite => "disk_writes",
+        }
+    }
+}
+
 /// A port the broker listens on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Listener {
@@ -91,6 +147,9 @@ pub struct WebContext {
 pub struct BrokerOverview {
     pub nodes: Vec<NodeInfo>,
     pub churn: Churn,
+    /// Every counter in [`MessageRateKind::ALL`] order; zero when the broker
+    /// has not counted one yet.
+    pub message_rates: Vec<(MessageRateKind, ChurnStat)>,
     pub listeners: Vec<Listener>,
     pub contexts: Vec<WebContext>,
 }
@@ -127,6 +186,7 @@ struct ApiNode {
 #[serde(default)]
 struct ApiOverview {
     churn_rates: Map<String, Value>,
+    message_stats: Map<String, Value>,
     listeners: Vec<ApiListener>,
     contexts: Vec<ApiContext>,
 }
@@ -180,15 +240,20 @@ impl From<ApiNode> for NodeInfo {
     }
 }
 
-fn churn(map: &Map<String, Value>) -> Churn {
-    let stat = |name: &str| ChurnStat {
+/// A counter and the rate in its `<name>_details` object.
+fn stat(map: &Map<String, Value>, name: &str) -> ChurnStat {
+    ChurnStat {
         total: map.get(name).and_then(Value::as_u64).unwrap_or(0),
         rate: map
             .get(&format!("{name}_details"))
             .and_then(|d| d.get("rate"))
             .and_then(Value::as_f64)
             .unwrap_or(0.0),
-    };
+    }
+}
+
+fn churn(map: &Map<String, Value>) -> Churn {
+    let stat = |name: &str| stat(map, name);
     Churn {
         connections_created: stat("connection_created"),
         connections_closed: stat("connection_closed"),
@@ -239,6 +304,10 @@ fn build(nodes: Vec<ApiNode>, overview: ApiOverview) -> BrokerOverview {
     BrokerOverview {
         nodes,
         churn: churn(&overview.churn_rates),
+        message_rates: MessageRateKind::ALL
+            .into_iter()
+            .map(|kind| (kind, stat(&overview.message_stats, kind.field())))
+            .collect(),
         listeners,
         contexts,
     }
@@ -248,12 +317,12 @@ const NODE_COLUMNS: &str = "name,type,running,mem_used,mem_limit,mem_alarm,disk_
 disk_free_limit,disk_free_alarm,fd_used,fd_total,sockets_used,sockets_total,proc_used,\
 proc_total,uptime,processors,run_queue,being_drained,partitions";
 
-/// Reads nodes, churn, listeners and contexts.
+/// Reads nodes, churn, message rates, listeners and contexts.
 pub(crate) async fn fetch(profile: &ConnectionProfile) -> Result<BrokerOverview, CoreError> {
     let api = Api::new(profile)?;
     let nodes: Vec<ApiNode> = api.get(&format!("nodes?columns={NODE_COLUMNS}")).await?;
     let overview: ApiOverview = api
-        .get("overview?columns=churn_rates,listeners,contexts")
+        .get("overview?columns=churn_rates,message_stats,listeners,contexts")
         .await?;
     Ok(build(nodes, overview))
 }
@@ -468,6 +537,10 @@ mod tests {
                 "connection_created": 74, "connection_created_details": {"rate": 1.5},
                 "queue_deleted": 3
             },
+            "message_stats": {
+                "publish": 40, "publish_details": {"rate": 2.5},
+                "drop_unroutable": 1
+            },
             "listeners": [
                 {"node": "rabbit@a", "protocol": "http", "ip_address": "0.0.0.0", "port": 15672, "tls": false},
                 {"node": "rabbit@a", "protocol": "amqp", "ip_address": "::", "port": 5672, "tls": false}
@@ -493,6 +566,24 @@ mod tests {
             }
         );
         assert_eq!(o.churn.queues_deleted.total, 3);
+        assert_eq!(o.message_rates.len(), MessageRateKind::ALL.len());
+        assert_eq!(
+            o.message_rates[0],
+            (
+                MessageRateKind::Publish,
+                ChurnStat {
+                    total: 40,
+                    rate: 2.5
+                }
+            )
+        );
+        let drop = o
+            .message_rates
+            .iter()
+            .find(|(k, _)| *k == MessageRateKind::UnroutableDrop)
+            .unwrap();
+        assert_eq!(drop.1.total, 1);
+        assert_eq!(o.message_rates[1].1, ChurnStat::default());
         assert_eq!(o.listeners[0].port, 5672);
         assert_eq!(o.contexts[0].port, "15671");
         assert!(o.contexts[0].tls);
