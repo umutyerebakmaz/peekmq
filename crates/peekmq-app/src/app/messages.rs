@@ -624,7 +624,7 @@ impl PeekMq {
             MessagesState::Live {
                 messages, received, ..
             } => {
-                let highlight = theme.info;
+                let highlight = theme.success;
                 v_flex()
                     .children(messages.iter().enumerate().map(|(pos, m)| {
                         let seq = received - 1 - pos;

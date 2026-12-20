@@ -22,6 +22,7 @@ All notable changes to PeekMQ are listed here. The format follows
   centred horizontally and anchored at the top of the page.
 - **Queues table:** high Messages, Ready and Unacked values are tinted green
   instead of yellow.
+- **Watch live:** a newly arrived message flashes green instead of cyan.
 
 ## [0.1.0] - 2026-12-18
 
