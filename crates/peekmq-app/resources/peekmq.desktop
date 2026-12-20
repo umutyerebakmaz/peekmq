@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PeekMQ
+Comment=Desktop client for RabbitMQ
+Exec=peekmq
+Icon=peekmq
+Terminal=false
+Categories=Development;Network;
+StartupWMClass=peekmq

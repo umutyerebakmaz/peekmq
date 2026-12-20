@@ -5527,7 +5527,9 @@ dependencies = [
 name = "peekmq"
 version = "0.1.0"
 dependencies = [
+ "embed-resource",
  "gpui-kit",
+ "image",
  "peekmq-core",
  "rust-i18n",
  "sys-locale",

@@ -11,6 +11,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - crates/peekmq-app/resources/**
+      - crates/peekmq-app/build.rs
   workflow_dispatch:
 
 permissions:
@@ -57,12 +59,25 @@ jobs:
           name="peekmq-${version}-${TARGET}"
           mkdir "$name"
           cp LICENSE NOTICE README.md "$name/"
+          res=crates/peekmq-app/resources
           if [[ "$TARGET" == *windows* ]]; then
+            # The icon is embedded in the exe (build.rs).
             cp "target/$TARGET/release/peekmq.exe" "$name/"
             7z a "$name.zip" "$name" > /dev/null
             echo "file=$name.zip" >> "$GITHUB_OUTPUT"
+          elif [[ "$TARGET" == *apple* ]]; then
+            # An app bundle, so Finder and the Dock show the icon.
+            app="$name/PeekMQ.app/Contents"
+            mkdir -p "$app/MacOS" "$app/Resources"
+            cp "target/$TARGET/release/peekmq" "$app/MacOS/"
+            cp "$res/peekmq.icns" "$app/Resources/"
+            plist_version=$(grep -m1 '^version' Cargo.toml | cut -d '"' -f2)
+            sed "s/@VERSION@/$plist_version/g" "$res/Info.plist" > "$app/Info.plist"
+            tar -czf "$name.tar.gz" "$name"
+            echo "file=$name.tar.gz" >> "$GITHUB_OUTPUT"
           else
-            cp "target/$TARGET/release/peekmq" "$name/"
+            # Desktop entry and icon for ~/.local/share (see README).
+            cp "target/$TARGET/release/peekmq" "$res/peekmq.desktop" "$res/peekmq.png" "$name/"
             tar -czf "$name.tar.gz" "$name"
             echo "file=$name.tar.gz" >> "$GITHUB_OUTPUT"
           fi
