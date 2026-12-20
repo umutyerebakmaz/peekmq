@@ -18,6 +18,10 @@ All notable changes to PeekMQ are listed here. The format follows
 
 - **Watch live:** a new message opens downwards into the list (ease in and
   out) and is tinted for a moment, instead of appearing all at once.
+- **Settings and About** sit in a bordered card with its own background,
+  centred horizontally and anchored at the top of the page.
+- **Queues table:** high Messages, Ready and Unacked values are tinted green
+  instead of yellow.
 
 ## [0.1.0] - 2026-12-18
 

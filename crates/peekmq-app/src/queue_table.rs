@@ -47,7 +47,7 @@ const COLUMNS: [Col; 10] = [
 
 /// Which kind of tint a numeric column gets when its value is high.
 enum Tint {
-    /// A backlog building up: warm.
+    /// Messages waiting: green, so a full queue reads as content, not alarm.
     Backlog,
     /// Throughput: cool.
     Flow,
@@ -251,7 +251,7 @@ impl QueueTable {
             return None;
         }
         let base = match col.tint()? {
-            Tint::Backlog => cx.theme().warning,
+            Tint::Backlog => cx.theme().success,
             Tint::Flow => cx.theme().info,
         };
         Some(base.opacity(0.08 + 0.42 * level))
