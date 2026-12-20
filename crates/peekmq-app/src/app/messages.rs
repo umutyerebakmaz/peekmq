@@ -4,6 +4,8 @@
 //! "Get messages" consumes and requeues, so it is only run after the user
 //! has read what that does and confirmed.
 
+use gpui_kit::base::animation::ease_in_out_cubic;
+use gpui_kit::base::motion::MotionReveal;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
     alert::Alert,
@@ -20,6 +22,7 @@ use peekmq_core::{
     AmqpOptions, BindingInfo, CoreError, MAX_GET, MAX_PEEK, PeekedMessage, QueueKey, StreamStart,
 };
 use rust_i18n::t;
+use std::time::Duration;
 
 use super::binding_form::BindingForm;
 use super::message_view::{MessageView, message_card};
@@ -620,15 +623,15 @@ impl PeekMq {
             }
             MessagesState::Live {
                 messages, received, ..
-            } => v_flex()
-                .gap_2()
-                .children(
-                    messages
-                        .iter()
-                        .enumerate()
-                        .map(|(pos, m)| message_card(received - 1 - pos, m, cx)),
-                )
-                .into_any_element(),
+            } => {
+                let highlight = theme.info;
+                v_flex()
+                    .children(messages.iter().enumerate().map(|(pos, m)| {
+                        let seq = received - 1 - pos;
+                        arriving(message_card(seq, m, cx), seq, highlight)
+                    }))
+                    .into_any_element()
+            }
             MessagesState::Ready(messages) => v_flex()
                 .gap_2()
                 .children(
@@ -673,5 +676,56 @@ struct AbortOnDrop(tokio::task::JoinHandle<()>);
 impl Drop for AbortOnDrop {
     fn drop(&mut self) {
         self.0.abort();
+    }
+}
+
+/// How long a newly arrived message takes to open, then to lose its tint.
+const ARRIVE: Duration = Duration::from_millis(1600);
+/// The share of [`ARRIVE`] spent opening downwards.
+const ARRIVE_OPEN: f32 = 0.3;
+
+/// A live message that opens downwards from zero height (ease in and out),
+/// tinted at first so the eye finds it. The animation is keyed by the
+/// message's sequence number, so it plays once per message and not again
+/// when newer ones push it down.
+fn arriving(card: impl IntoElement, seq: usize, tint: Hsla) -> impl IntoElement {
+    Arriving {
+        seq,
+        delta: 0.,
+        tint,
+        card: card.into_any_element(),
+    }
+    .with_animation(
+        ("tap-arrive", seq),
+        Animation::new(ARRIVE),
+        |mut this, delta| {
+            this.delta = delta;
+            this
+        },
+    )
+}
+
+#[derive(IntoElement)]
+struct Arriving {
+    seq: usize,
+    /// Linear progress of the whole animation, 0 to 1.
+    delta: f32,
+    tint: Hsla,
+    card: AnyElement,
+}
+
+impl RenderOnce for Arriving {
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let open = ease_in_out_cubic((self.delta / ARRIVE_OPEN).min(1.));
+        let fade = ((self.delta - ARRIVE_OPEN) / (1. - ARRIVE_OPEN)).clamp(0., 1.);
+        // The gap below the card is part of what opens, so nothing jumps.
+        let content = div().pb_2().child(
+            div()
+                .rounded_md()
+                .opacity(open)
+                .bg(self.tint.opacity(0.18 * (1. - fade)))
+                .child(self.card),
+        );
+        MotionReveal::new(("tap-open", self.seq), open, content.into_any_element())
     }
 }
