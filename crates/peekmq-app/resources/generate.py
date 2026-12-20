@@ -19,5 +19,7 @@ sizes = [256, 128, 64, 48, 32, 24, 16]
 ims = [render(tight, s) for s in sizes]
 ims[0].save(f"{r}/peekmq.ico", format="ICO", sizes=[(s, s) for s in sizes], append_images=ims[1:])
 render(tight, 256).save(f"{r}/peekmq.png")
+# The title bar shows it at about 20 px, sharp up to 3x scaling.
+render(tight, 64).save(f"{r}/peekmq-64.png")
 mac = [render(src, s) for s in (1024, 512, 256, 128, 64, 32, 16)]
 mac[0].save(f"{r}/peekmq.icns", format="ICNS", append_images=mac[1:])

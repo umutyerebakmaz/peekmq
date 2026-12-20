@@ -11,6 +11,8 @@ All notable changes to PeekMQ are listed here. The format follows
 - **App icon:** grey rows of messages with a black P on white. Windows embeds it in
   `peekmq.exe`, macOS releases ship a `PeekMQ.app` bundle, and Linux releases
   include `peekmq.desktop` and `peekmq.png`; the window shows it on X11.
+- **Title bar and About** show the app icon: next to the PeekMQ name, and in
+  place of the letter logo on the About page.
 
 - **Watch live: direct messages.** "Include direct messages" also shows
   messages sent straight to a queue through the default exchange (as the

@@ -57,6 +57,20 @@ use rust_i18n::t;
 
 const REPOSITORY_URL: &str = "https://github.com/umutyerebakmaz/peekmq";
 
+/// The app icon for the title bar and About; the window and taskbar icon
+/// comes from the platform (see build.rs and main.rs).
+const ICON_SMALL: &[u8] = include_bytes!("../resources/peekmq-64.png");
+const ICON_LARGE: &[u8] = include_bytes!("../resources/peekmq.png");
+
+fn app_icon(png: &'static [u8]) -> Img {
+    // GPUI caches images by content hash, so a fresh `Image` per frame is cheap
+    // to look up; the bytes are copied once per render, which is small.
+    img(std::sync::Arc::new(Image::from_bytes(
+        ImageFormat::Png,
+        png.to_vec(),
+    )))
+}
+
 actions!(peekmq, [FocusSearch, CloseDetail]);
 
 pub fn init(cx: &mut App) {
@@ -669,10 +683,15 @@ impl PeekMq {
                 .gap_3()
                 .justify_between()
                 .child(
-                    div()
-                        .text_sm()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child("PeekMQ"),
+                    h_flex()
+                        .gap_2()
+                        .child(app_icon(ICON_SMALL).size(px(18.)))
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("PeekMQ"),
+                        ),
                 )
                 .child(
                     div().w(px(380.)).child(
@@ -898,19 +917,7 @@ impl PeekMq {
                 .gap_6()
                 .items_center()
                 // Identity
-                .child(
-                    div()
-                        .size(px(64.))
-                        .rounded_2xl()
-                        .bg(theme.primary)
-                        .text_color(theme.primary_foreground)
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_3xl()
-                        .font_weight(FontWeight::BOLD)
-                        .child("P"),
-                )
+                .child(app_icon(ICON_LARGE).size(px(64.)))
                 .child(
                     v_flex()
                         .items_center()
