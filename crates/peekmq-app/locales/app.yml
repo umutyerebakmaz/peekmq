@@ -1953,6 +1953,106 @@ overview.definitions:
   de: Definitionen
   ru: Определения
   zh-CN: 定义
+overview.totals:
+  en: Totals
+  de: Gesamtwerte
+  ru: Итоги
+  zh-CN: 总计
+overview.cluster:
+  en: Cluster
+  de: Cluster
+  ru: Кластер
+  zh-CN: 集群
+overview.counts:
+  en: Global counts
+  de: Objekte gesamt
+  ru: Всего объектов
+  zh-CN: 全局计数
+overview.messages_total:
+  en: Messages in queues
+  de: Nachrichten in Queues
+  ru: Сообщений в очередях
+  zh-CN: 队列中的消息
+overview.message_rates:
+  en: Message rates
+  de: Nachrichtenraten
+  ru: Скорость сообщений
+  zh-CN: 消息速率
+overview.rates_hidden:
+  en: Counters that are still zero are hidden.
+  de: Zähler, die noch null sind, sind ausgeblendet.
+  ru: Счётчики, которые пока равны нулю, скрыты.
+  zh-CN: 仍为零的计数器已隐藏。
+overview.versions:
+  en: "RabbitMQ %{rabbitmq}  ·  Erlang %{erlang}"
+  de: "RabbitMQ %{rabbitmq}  ·  Erlang %{erlang}"
+  ru: "RabbitMQ %{rabbitmq}  ·  Erlang %{erlang}"
+  zh-CN: "RabbitMQ %{rabbitmq}  ·  Erlang %{erlang}"
+rate.publish:
+  en: Publish
+  de: Veröffentlicht
+  ru: Публикация
+  zh-CN: 发布
+rate.publisher_confirm:
+  en: Publisher confirm
+  de: Publisher-Bestätigung
+  ru: Подтверждение издателю
+  zh-CN: 发布确认
+rate.deliver_manual_ack:
+  en: Deliver (manual ack)
+  de: Zustellung (manuelles Ack)
+  ru: Доставка (ручной ack)
+  zh-CN: 投递（手动确认）
+rate.deliver_auto_ack:
+  en: Deliver (auto ack)
+  de: Zustellung (Auto-Ack)
+  ru: Доставка (авто ack)
+  zh-CN: 投递（自动确认）
+rate.consumer_ack:
+  en: Consumer ack
+  de: Consumer-Ack
+  ru: Подтверждение потребителя
+  zh-CN: 消费者确认
+rate.redelivered:
+  en: Redelivered
+  de: Erneut zugestellt
+  ru: Повторная доставка
+  zh-CN: 重新投递
+rate.get_manual_ack:
+  en: Get (manual ack)
+  de: Get (manuelles Ack)
+  ru: Get (ручной ack)
+  zh-CN: Get（手动确认）
+rate.get_auto_ack:
+  en: Get (auto ack)
+  de: Get (Auto-Ack)
+  ru: Get (авто ack)
+  zh-CN: Get（自动确认）
+rate.get_empty:
+  en: Get (empty)
+  de: Get (leer)
+  ru: Get (пусто)
+  zh-CN: Get（空）
+rate.unroutable_return:
+  en: Unroutable (returned)
+  de: Nicht routbar (zurückgegeben)
+  ru: Не маршрутизировано (возврат)
+  zh-CN: 不可路由（退回）
+rate.unroutable_drop:
+  en: Unroutable (dropped)
+  de: Nicht routbar (verworfen)
+  ru: Не маршрутизировано (сброшено)
+  zh-CN: 不可路由（丢弃）
+rate.disk_read:
+  en: Disk reads
+  de: Festplatte gelesen
+  ru: Чтение с диска
+  zh-CN: 磁盘读取
+rate.disk_write:
+  en: Disk writes
+  de: Festplatte geschrieben
+  ru: Запись на диск
+  zh-CN: 磁盘写入
 node.down:
   en: Not running
   de: Läuft nicht

@@ -13,8 +13,18 @@ All notable changes to PeekMQ are listed here. The format follows
   queue's Publish button and most clients' `sendToQueue` do). It asks first,
   turns on the firehose tracer for the virtual host while watching and turns
   it off again afterwards, unless it was already on.
+- **Overview: totals and message rates.** The Overview page now shows the
+  cluster name and versions, the live metric charts, global counts
+  (connections, channels, exchanges, queues, consumers, queued messages) and
+  every cluster-wide message rate the broker counts (publish, confirm,
+  deliver, ack, redelivered, get, unroutable, disk reads and writes), like
+  the Management UI's Overview.
 
 ### Changed
+
+- **Overview layout:** the page is a centred column; node cards span the
+  width with their resource bars side by side, and the churn, ports and
+  definitions cards share a row at equal height.
 
 - **Watch live:** a new message opens downwards into the list (ease in and
   out) and is tinted for a moment, instead of appearing all at once.

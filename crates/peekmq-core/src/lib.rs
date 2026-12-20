@@ -59,8 +59,8 @@ pub use messages::{
 pub use moving::{MoveInputError, move_messages, shovel_available, shovel_name, validate_move};
 pub use overview::{
     BrokerOverview, Churn, ChurnStat, DefinitionKind, DefinitionsError, ImportCount, ImportPlan,
-    Listener, NodeInfo, WebContext, export_definitions, import_definitions, parse_definitions,
-    plan_import,
+    Listener, MessageRateKind, NodeInfo, WebContext, export_definitions, import_definitions,
+    parse_definitions, plan_import,
 };
 pub use peek::{AmqpOptions, MAX_PEEK, PeekedMessage, StreamStart, amqp_uri, peek_stream};
 pub use policies::{
