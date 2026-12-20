@@ -8,7 +8,7 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ### Added
 
-- **App icon:** rows of messages with a white P. Windows embeds it in
+- **App icon:** grey rows of messages with a black P on white. Windows embeds it in
   `peekmq.exe`, macOS releases ship a `PeekMQ.app` bundle, and Linux releases
   include `peekmq.desktop` and `peekmq.png`; the window shows it on X11.
 

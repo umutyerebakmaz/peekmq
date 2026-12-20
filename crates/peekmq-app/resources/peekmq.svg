@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#262626"/><stop offset="1" stop-color="#0a0a0a"/>
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e5e5e5"/>
     </linearGradient>
   </defs>
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
-  <rect x="168" y="232" width="688" height="96" rx="32" fill="#3a3a3a"/>
-  <rect x="168" y="372" width="688" height="96" rx="32" fill="#474747"/>
-  <rect x="168" y="512" width="688" height="96" rx="32" fill="#545454"/>
-  <rect x="168" y="652" width="688" height="96" rx="32" fill="#616161"/>
-  <path d="M390 800 V300 H590 A150 150 0 0 1 590 600 H390" fill="none" stroke="#0a0a0a" stroke-width="170" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M390 800 V300 H590 A150 150 0 0 1 590 600 H390" fill="none" stroke="#ffffff" stroke-width="110" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)" stroke="#d4d4d4" stroke-width="6"/>
+  <rect x="168" y="232" width="688" height="96" rx="32" fill="#d4d4d4"/>
+  <rect x="168" y="372" width="688" height="96" rx="32" fill="#c4c4c4"/>
+  <rect x="168" y="512" width="688" height="96" rx="32" fill="#b4b4b4"/>
+  <rect x="168" y="652" width="688" height="96" rx="32" fill="#a3a3a3"/>
+  <path d="M390 800 V300 H590 A150 150 0 0 1 590 600 H390" fill="none" stroke="#f0f0f0" stroke-width="170" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M390 800 V300 H590 A150 150 0 0 1 590 600 H390" fill="none" stroke="#111111" stroke-width="110" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>
