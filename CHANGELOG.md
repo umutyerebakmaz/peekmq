@@ -14,6 +14,11 @@ All notable changes to PeekMQ are listed here. The format follows
   turns on the firehose tracer for the virtual host while watching and turns
   it off again afterwards, unless it was already on.
 
+### Changed
+
+- **Watch live:** a new message opens downwards into the list (ease in and
+  out) and is tinted for a moment, instead of appearing all at once.
+
 ## [0.1.0] - 2026-12-18
 
 The first release: a native desktop client for RabbitMQ on Windows, macOS
