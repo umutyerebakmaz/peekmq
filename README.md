@@ -9,6 +9,10 @@ Built in Rust with [GPUI Kit](https://gpui-kit.com) (GPU-rendered UI, no Electro
 > exchanges, connections, channels, admin) and shows messages without
 > consuming them. See the [changelog](CHANGELOG.md).
 
+![Queues page with the details panel of a classic queue](docs/screenshots/queues.png)
+
+![Overview page with node health, churn, listening ports and definitions](docs/screenshots/overview.png)
+
 ## Download
 
 Archives for Windows, macOS (Apple silicon and Intel) and Linux are attached
