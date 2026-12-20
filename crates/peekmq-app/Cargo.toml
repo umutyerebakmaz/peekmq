@@ -17,7 +17,7 @@ tokio = { workspace = true, features = ["sync"] }
 rust-i18n.workspace = true
 sys-locale.workspace = true
 # The X11 window icon is an `image::RgbaImage`: same version as GPUI's.
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 
 [build-dependencies]
 embed-resource = "3"
