@@ -1,3 +1,5 @@
+<img src="crates/peekmq-app/resources/peekmq.svg" alt="" width="96" align="right">
+
 # PeekMQ
 
 An open-source, native desktop client for RabbitMQ — for Windows, macOS and Linux.
@@ -20,9 +22,12 @@ to each [release](https://github.com/umutyerebakmaz/peekmq/releases). The
 binaries are not signed yet:
 
 - **Windows:** SmartScreen may warn; choose "More info", then "Run anyway".
-- **macOS:** remove the quarantine flag once:
-  `xattr -d com.apple.quarantine peekmq`.
-- **Linux:** needs Vulkan, `libxkbcommon` and a Wayland or X11 session.
+- **macOS:** move `PeekMQ.app` to Applications and remove the quarantine
+  flag once: `xattr -dr com.apple.quarantine /Applications/PeekMQ.app`.
+- **Linux:** needs Vulkan, `libxkbcommon` and a Wayland or X11 session. For
+  a menu entry with the icon, put `peekmq` on your `PATH`, then copy
+  `peekmq.desktop` to `~/.local/share/applications/` and `peekmq.png` to
+  `~/.local/share/icons/hicolor/256x256/apps/`.
 
 ## Why
 

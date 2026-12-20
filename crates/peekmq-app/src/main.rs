@@ -34,6 +34,21 @@ pub fn runtime() -> &'static tokio::runtime::Runtime {
     })
 }
 
+/// The window icon, for X11. Windows takes it from the exe's icon resource
+/// (see build.rs), macOS from the app bundle, Wayland from the .desktop file.
+#[cfg(target_os = "linux")]
+fn window_icon() -> Option<std::sync::Arc<image::RgbaImage>> {
+    let png = include_bytes!("../resources/peekmq.png");
+    image::load_from_memory_with_format(png, image::ImageFormat::Png)
+        .ok()
+        .map(|icon| std::sync::Arc::new(icon.into_rgba8()))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn window_icon() -> Option<std::sync::Arc<image::RgbaImage>> {
+    None
+}
+
 fn main() {
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
@@ -45,6 +60,9 @@ fn main() {
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     window_min_size: Some(size(px(900.), px(560.))),
+                    // Wayland matches it to peekmq.desktop for the icon.
+                    app_id: Some("peekmq".into()),
+                    icon: window_icon(),
                     // Custom title bar, but keep a window title for the taskbar
                     // and accessibility tools.
                     titlebar: Some(TitlebarOptions {

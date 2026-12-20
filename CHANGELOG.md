@@ -8,6 +8,10 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ### Added
 
+- **App icon:** rows of messages with a green P. Windows embeds it in
+  `peekmq.exe`, macOS releases ship a `PeekMQ.app` bundle, and Linux releases
+  include `peekmq.desktop` and `peekmq.png`; the window shows it on X11.
+
 - **Watch live: direct messages.** "Include direct messages" also shows
   messages sent straight to a queue through the default exchange (as the
   queue's Publish button and most clients' `sendToQueue` do). It asks first,

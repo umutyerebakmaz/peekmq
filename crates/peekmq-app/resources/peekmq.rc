@@ -1,0 +1,3 @@
+// Icon resource 1: GPUI loads it as the window and taskbar icon, and
+// Explorer shows it for peekmq.exe.
+1 ICON "peekmq.ico"
