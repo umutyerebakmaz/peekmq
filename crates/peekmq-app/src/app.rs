@@ -816,10 +816,9 @@ impl PeekMq {
         let refresh = self.settings.refresh;
         let language = self.settings.language;
         // Centred like the About page.
-        h_flex().size_full().justify_center().child(
+        page_card(
+            560.,
             v_flex()
-                .w(px(560.))
-                .pt_10()
                 .gap_6()
                 .child(section(
                     t!("settings.language"),
@@ -879,6 +878,7 @@ impl PeekMq {
                         .on_click(cx.listener(|this, _, _, cx| this.disconnect(cx))),
                     cx,
                 )),
+            cx,
         )
     }
 
@@ -892,10 +892,9 @@ impl PeekMq {
             (t!("about.built_with"), t!("about.built_with_value").into()),
         ];
 
-        h_flex().size_full().justify_center().child(
+        page_card(
+            460.,
             v_flex()
-                .w(px(460.))
-                .pt_10()
                 .gap_6()
                 .items_center()
                 // Identity
@@ -937,6 +936,7 @@ impl PeekMq {
                         .rounded_lg()
                         .border_1()
                         .border_color(theme.border)
+                        .bg(theme.background)
                         .children(facts.into_iter().enumerate().map(|(ix, (label, value))| {
                             h_flex()
                                 .px_4()
@@ -983,6 +983,7 @@ impl PeekMq {
                         .text_color(theme.muted_foreground)
                         .child(t!("about.trademark")),
                 ),
+            cx,
         )
     }
 
@@ -1076,6 +1077,34 @@ fn labeled(label: impl Into<SharedString>, input: impl IntoElement) -> impl Into
         .gap_1()
         .child(div().text_sm().child(label.into()))
         .child(input)
+}
+
+/// A fixed-width card, centred horizontally and anchored at the top of the
+/// page, that sets a settled page (Settings, About) apart from the background.
+/// The page scrolls when the window is shorter than the card.
+fn page_card(width: f32, content: impl IntoElement, cx: &App) -> impl IntoElement {
+    let theme = cx.theme();
+    div()
+        .id("page-card-scroll")
+        .size_full()
+        .overflow_y_scroll()
+        .child(
+            h_flex()
+                .w_full()
+                .items_start()
+                .justify_center()
+                .py_6()
+                .child(
+                    div()
+                        .w(px(width))
+                        .p_6()
+                        .rounded_xl()
+                        .border_1()
+                        .border_color(theme.border)
+                        .bg(theme.secondary.opacity(0.4))
+                        .child(content),
+                ),
+        )
 }
 
 fn section(
