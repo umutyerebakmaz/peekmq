@@ -165,9 +165,12 @@ cargo run -p peekmq
 - [ ] 4.8.4 Offset beyond the end: "No messages at this position."
 - [ ] 4.8.5 Peek several times: the stream's message count and consumers do not change.
 - [ ] 4.8.6 On `test.classic` (bound to `test.topic`), Watch live: the note "Watching live; bindings copied: 1" and "Waiting for new messages…". Publish to `test.topic` with key `order.new` (from the Management UI or the Exchanges page): the message appears within a second. The queue's own count also goes up and nothing is taken from it.
-- [ ] 4.8.7 While watching, publish straight to `test.classic` via the default exchange: it does **not** appear (expected, the note explains it).
+- [ ] 4.8.7 While watching without "Include direct messages", publish straight to `test.classic` via the default exchange (Publish message on the queue): it does **not** appear (expected, the note explains it).
 - [ ] 4.8.8 Stop watching: the messages seen stay on screen; the temporary `amq.gen-…` queue disappears from the Management UI.
-- [ ] 4.8.9 Watch live on a queue bound only to the default exchange (`test.new`): the error that there is nothing to copy.
+- [ ] 4.8.9 Watch live on a queue bound only to the default exchange (`test.new`): the error that there is nothing to copy, which mentions "Include direct messages".
+- [ ] 4.8.10 Tick "Include direct messages" and Watch live on `test.new`: a dialog asks to turn on tracing for virtual host "/" and says what that costs. Cancel: nothing starts and tracing stays off (Admin > virtual host).
+- [ ] 4.8.11 Confirm: the note says direct messages are included; Admin shows tracing on for "/". Publish message on `test.new` (default exchange): it appears within a second, and the queue's count goes up.
+- [ ] 4.8.12 Stop watching: tracing is off again, and the virtual host keeps its description, tags and default queue type. If tracing was already on before watching, it stays on.
 
 ### 4.9 Move
 

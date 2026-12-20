@@ -27,7 +27,7 @@ pub use access::{
     AccessData, AccessInputError, KNOWN_USER_TAGS, LimitKind, LimitTarget, Limits, Permission,
     TopicPermission, UserInfo, UserInput, VhostInfo, VhostInput, clean_tags, clear_permission,
     clear_topic_permission, delete_user, delete_vhost, load_access, restart_vhost, save_user,
-    save_vhost, set_limit, set_permission, set_topic_permission,
+    save_vhost, set_limit, set_permission, set_topic_permission, set_vhost_tracing,
 };
 pub use actions::{
     NewQueue, QueueInputError, QueueType, create_queue, delete_queue, list_vhosts, purge_queue,

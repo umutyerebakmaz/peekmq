@@ -665,6 +665,42 @@ pub async fn save_vhost(profile: &ConnectionProfile, vhost: &VhostInput) -> Resu
         .await
 }
 
+/// Turns the firehose tracer of a virtual host on or off and returns whether
+/// it was on before. The API replaces description, tags and default queue
+/// type on every write, so the current ones are read and written back.
+pub async fn set_vhost_tracing(
+    profile: &ConnectionProfile,
+    name: &str,
+    on: bool,
+) -> Result<bool, CoreError> {
+    let api = Api::new(profile)?;
+    let path = format!("vhosts/{}", segment(name));
+    let current: ApiVhost = api.get(&path).await?;
+    let was_on = current.tracing;
+    if was_on != on {
+        api.put_json(&path, &tracing_body(current, on)).await?;
+    }
+    Ok(was_on)
+}
+
+fn tracing_body(vhost: ApiVhost, on: bool) -> Value {
+    let meta = vhost.metadata;
+    let mut body = json!({
+        "description": vhost.description.or(meta.description).unwrap_or_default(),
+        "tags": vhost.tags.or(meta.tags).unwrap_or_default().into_vec().join(","),
+        "tracing": on,
+    });
+    // Older brokers have no default queue type; do not invent one.
+    if let Some(kind) = vhost
+        .default_queue_type
+        .or(meta.default_queue_type)
+        .filter(|k| !k.is_empty() && k != "undefined")
+    {
+        body["default_queue_type"] = Value::String(kind);
+    }
+    body
+}
+
 /// Deletes a virtual host with every queue, exchange, binding, message and
 /// permission in it.
 pub async fn delete_vhost(profile: &ConnectionProfile, name: &str) -> Result<(), CoreError> {
@@ -737,6 +773,24 @@ mod tests {
         // -1 is "no limit" and unknown keys are ignored.
         assert_eq!(zed.limits, Limits::from([(LimitKind::MaxConnections, 5)]));
         assert!(d.users[0].limits.is_empty());
+    }
+
+    #[test]
+    fn tracing_writes_keep_the_vhost_settings() {
+        let vhost: ApiVhost = serde_json::from_value(json!({
+            "name": "orders", "description": "Orders", "tags": ["prod", "eu"],
+            "default_queue_type": "quorum", "tracing": false
+        }))
+        .unwrap();
+        assert_eq!(
+            tracing_body(vhost, true),
+            json!({"description": "Orders", "tags": "prod,eu", "default_queue_type": "quorum", "tracing": true})
+        );
+        let old: ApiVhost = serde_json::from_value(json!({"name": "/", "tracing": true})).unwrap();
+        assert_eq!(
+            tracing_body(old, false),
+            json!({"description": "", "tags": "", "tracing": false})
+        );
     }
 
     #[test]

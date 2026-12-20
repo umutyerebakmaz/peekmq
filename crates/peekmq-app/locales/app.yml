@@ -1620,20 +1620,45 @@ tap.info_title:
   ru: "Наблюдение вживую; скопировано привязок: %{bindings}"
   zh-CN: "正在实时监视；已复制绑定：%{bindings}"
 tap.info:
-  en: A temporary queue with the same bindings receives a copy of each new message. This queue is not touched. Messages already waiting, and messages sent straight to this queue through the default exchange, are not shown.
-  de: Eine temporäre Queue mit denselben Bindings erhält eine Kopie jeder neuen Nachricht. Diese Queue bleibt unberührt. Bereits wartende Nachrichten und Nachrichten, die über den Default-Exchange direkt an diese Queue gehen, werden nicht angezeigt.
-  ru: Временная очередь с теми же привязками получает копию каждого нового сообщения. Эта очередь не затрагивается. Уже ожидающие сообщения и сообщения, отправленные напрямую в эту очередь через обменник по умолчанию, не показываются.
-  zh-CN: 一个具有相同绑定的临时队列会收到每条新消息的副本，本队列不受影响。已在等待的消息，以及通过默认交换机直接发送到本队列的消息不会显示。
+  en: A temporary queue with the same bindings receives a copy of each new message. This queue is not touched. Messages already waiting are not shown, and messages sent straight to this queue through the default exchange only with “Include direct messages”.
+  de: Eine temporäre Queue mit denselben Bindings erhält eine Kopie jeder neuen Nachricht. Diese Queue bleibt unberührt. Bereits wartende Nachrichten werden nicht angezeigt, Nachrichten über den Default-Exchange direkt an diese Queue nur mit „Direkte Nachrichten einbeziehen“.
+  ru: Временная очередь с теми же привязками получает копию каждого нового сообщения. Эта очередь не затрагивается. Уже ожидающие сообщения не показываются, а отправленные напрямую в эту очередь через обменник по умолчанию — только с «Включая прямые сообщения».
+  zh-CN: 一个具有相同绑定的临时队列会收到每条新消息的副本，本队列不受影响。已在等待的消息不会显示；通过默认交换机直接发送到本队列的消息仅在勾选“包括直接发送的消息”时显示。
+tap.info_direct:
+  en: A temporary queue with the same bindings receives a copy of each new message, and the firehose tracer adds the ones sent straight to this queue. This queue is not touched. Messages already waiting are not shown. Tracing is turned off again when you stop, unless it was already on.
+  de: Eine temporäre Queue mit denselben Bindings erhält eine Kopie jeder neuen Nachricht, und der Firehose-Tracer ergänzt die direkt an diese Queue gesendeten. Diese Queue bleibt unberührt. Bereits wartende Nachrichten werden nicht angezeigt. Tracing wird beim Beenden wieder ausgeschaltet, sofern es nicht schon an war.
+  ru: Временная очередь с теми же привязками получает копию каждого нового сообщения, а трассировщик firehose добавляет сообщения, отправленные напрямую в эту очередь. Эта очередь не затрагивается. Уже ожидающие сообщения не показываются. Трассировка выключается при остановке, если не была включена раньше.
+  zh-CN: 一个具有相同绑定的临时队列会收到每条新消息的副本，firehose 跟踪器会补充直接发送到本队列的消息。本队列不受影响。已在等待的消息不会显示。停止时会关闭跟踪，除非它之前已开启。
+tap.direct:
+  en: Include direct messages
+  de: Direkte Nachrichten einbeziehen
+  ru: Включая прямые сообщения
+  zh-CN: 包括直接发送的消息
+tap.direct_confirm_title:
+  en: "Turn on tracing for virtual host “%{vhost}”?"
+  de: "Tracing für virtuellen Host „%{vhost}“ einschalten?"
+  ru: "Включить трассировку для виртуального хоста «%{vhost}»?"
+  zh-CN: "为虚拟主机“%{vhost}”开启跟踪？"
+tap.direct_confirm_description:
+  en: Messages sent straight to this queue through the default exchange can only be seen through the broker's firehose tracer. PeekMQ turns tracing on for this virtual host while you watch and off again when you stop, unless it was already on. While it is on, the broker copies every message published in this virtual host, which costs CPU and memory. This needs the administrator tag. If PeekMQ closes unexpectedly, turn tracing off in the virtual host's settings.
+  de: Nachrichten, die über den Default-Exchange direkt an diese Queue gehen, sind nur über den Firehose-Tracer des Brokers sichtbar. PeekMQ schaltet Tracing für diesen virtuellen Host ein, solange du beobachtest, und beim Beenden wieder aus, sofern es nicht schon an war. Solange es an ist, kopiert der Broker jede in diesem virtuellen Host veröffentlichte Nachricht, was CPU und Speicher kostet. Dafür ist das Tag administrator nötig. Wird PeekMQ unerwartet beendet, schalte Tracing in den Einstellungen des virtuellen Hosts aus.
+  ru: Сообщения, отправленные напрямую в эту очередь через обменник по умолчанию, видны только через трассировщик firehose брокера. PeekMQ включает трассировку для этого виртуального хоста на время наблюдения и выключает её при остановке, если она не была включена раньше. Пока она включена, брокер копирует каждое опубликованное в этом виртуальном хосте сообщение, что расходует процессор и память. Нужен тег administrator. Если PeekMQ закроется неожиданно, выключите трассировку в настройках виртуального хоста.
+  zh-CN: 通过默认交换机直接发送到本队列的消息只能通过代理的 firehose 跟踪器看到。PeekMQ 会在监视期间为此虚拟主机开启跟踪，停止时再关闭（除非它之前已开启）。开启期间，代理会复制此虚拟主机中发布的每条消息，这会占用 CPU 和内存。此操作需要 administrator 标签。如果 PeekMQ 意外关闭，请在虚拟主机设置中关闭跟踪。
+tap.direct_confirm_ok:
+  en: Turn on and watch
+  de: Einschalten und beobachten
+  ru: Включить и наблюдать
+  zh-CN: 开启并监视
 tap.waiting:
   en: Waiting for new messages…
   de: Warte auf neue Nachrichten…
   ru: Ожидание новых сообщений…
   zh-CN: 正在等待新消息…
 error.nothing_to_tap:
-  en: This queue is bound only to the default exchange, so there is nothing to copy. Bind it to an exchange to watch it live.
-  de: Diese Queue ist nur an den Default-Exchange gebunden, daher gibt es nichts zu kopieren. Binde sie an einen Exchange, um sie live zu beobachten.
-  ru: Эта очередь привязана только к обменнику по умолчанию, копировать нечего. Привяжите её к обменнику, чтобы наблюдать вживую.
-  zh-CN: 此队列只绑定了默认交换机，没有可复制的内容。请将其绑定到某个交换机后再实时监视。
+  en: This queue is bound only to the default exchange, so there is nothing to copy. Bind it to an exchange, or turn on “Include direct messages”, to watch it live.
+  de: Diese Queue ist nur an den Default-Exchange gebunden, daher gibt es nichts zu kopieren. Binde sie an einen Exchange oder aktiviere „Direkte Nachrichten einbeziehen“, um sie live zu beobachten.
+  ru: Эта очередь привязана только к обменнику по умолчанию, копировать нечего. Привяжите её к обменнику или включите «Включая прямые сообщения», чтобы наблюдать вживую.
+  zh-CN: 此队列只绑定了默认交换机，没有可复制的内容。请将其绑定到某个交换机，或勾选“包括直接发送的消息”，再实时监视。
 
 # Connections and channels
 column.connection:
