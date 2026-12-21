@@ -6,7 +6,7 @@ An open-source, native desktop client for RabbitMQ — for Windows, macOS and Li
 
 Built in Rust with [GPUI Kit](https://gpui-kit.com) (GPU-rendered UI, no Electron, no WebView).
 
-> **Status:** first release, [v0.1.0](https://github.com/umutyerebakmaz/peekmq/releases/tag/v0.1.0).
+> **Status:** latest release [v0.1.1](https://github.com/umutyerebakmaz/peekmq/releases/tag/v0.1.1).
 > It covers what the Management UI does day to day (overview, queues,
 > exchanges, connections, channels, admin) and shows messages without
 > consuming them. See the [changelog](CHANGELOG.md).
