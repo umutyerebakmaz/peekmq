@@ -178,6 +178,7 @@ impl PeekMq {
             .child(
                 div()
                     .id("detail-scroll")
+                    .track_scroll(&self.detail_scroll)
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
