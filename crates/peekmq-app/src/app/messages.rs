@@ -436,6 +436,13 @@ impl PeekMq {
                     messages.truncate(TAP_KEEP);
                     *received += 1;
                 }
+                // The newest message opens at the top of the list. Bring it
+                // into view unless the user has scrolled well down to read
+                // older ones.
+                let offset = self.detail_scroll.offset();
+                if -offset.y < px(KEEP_TOP) {
+                    self.detail_scroll.set_offset(point(offset.x, px(0.)));
+                }
                 true
             }
             TapEvent::Failed(err) => {
@@ -584,17 +591,27 @@ impl PeekMq {
                         ),
                 );
             let notice = if let MessagesState::Live {
-                bindings, direct, ..
+                bindings,
+                direct,
+                received,
+                ..
             } = &self.messages
             {
-                let info = if *direct {
-                    t!("tap.info_direct")
+                let title = t!("tap.info_title", bindings = bindings).to_string();
+                if *received == 0 {
+                    let info = if *direct {
+                        t!("tap.info_direct")
+                    } else {
+                        t!("tap.info")
+                    };
+                    Alert::info("tap-info", info.to_string())
+                        .title(title)
+                        .small()
                 } else {
-                    t!("tap.info")
-                };
-                Alert::info("tap-info", info.to_string())
-                    .title(t!("tap.info_title", bindings = bindings))
-                    .small()
+                    // Once messages arrive, one line, so the newest stays in
+                    // view right under the controls.
+                    Alert::info("tap-info", title).small()
+                }
             } else {
                 Alert::warning("get-warning", t!("get.warning").to_string())
                     .title(t!("get.warning_title"))
@@ -678,6 +695,10 @@ impl Drop for AbortOnDrop {
         self.0.abort();
     }
 }
+
+/// Scrolled less than this far down, a new live message scrolls the panel
+/// back to the top so it is seen.
+const KEEP_TOP: f32 = 240.;
 
 /// How long a newly arrived message takes to open, then to lose its tint.
 const ARRIVE: Duration = Duration::from_millis(1600);

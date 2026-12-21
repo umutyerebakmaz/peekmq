@@ -6,6 +6,13 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Watch live:** the newest message is seen at the top without scrolling.
+  Once messages arrive the note shrinks to one line, and a new message
+  scrolls the panel back to the top unless you have scrolled well down to
+  read older ones.
+
 ## [0.1.0] - 2026-12-21
 
 The first release: a native desktop client for RabbitMQ on Windows, macOS

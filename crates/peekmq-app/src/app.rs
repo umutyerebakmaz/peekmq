@@ -256,6 +256,8 @@ pub struct PeekMq {
     /// The offset a stream peek starts at, for [`PeekFrom::Offset`].
     peek_offset: Entity<InputState>,
     _messages_load: Option<Task<()>>,
+    /// The detail panel's scroll position, kept at the top for live messages.
+    detail_scroll: ScrollHandle,
     _poll: Option<Task<()>>,
     _detail_load: Option<Task<()>>,
     _form_events: Option<Subscription>,
@@ -402,6 +404,7 @@ impl PeekMq {
             tap_direct: false,
             peek_offset,
             _messages_load: None,
+            detail_scroll: ScrollHandle::new(),
             _poll: None,
             _detail_load: None,
             _form_events: None,
