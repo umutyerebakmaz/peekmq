@@ -2,13 +2,25 @@
 //! "Get messages" through the Management API both end up as a
 //! [`MessageView`], shown by [`message_card`].
 
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, tag::Tag, v_flex};
+use std::rc::Rc;
+
+use gpui_kit::component::{
+    ActiveTheme as _, Sizable as _,
+    button::{Button, ButtonVariants as _},
+    clipboard::Clipboard,
+    h_flex,
+    tag::Tag,
+    text::{TextView, TextViewStyle},
+    v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::body::{BodyKind, BodyView, decode_payload, render_body};
+use peekmq_core::export::{MessageExport, body_extension, body_text};
 use peekmq_core::{PayloadEncoding, PeekedMessage, ReadMessage, TRUNCATE_BYTES};
 use rust_i18n::t;
 
+use super::save_file::save_file;
 use crate::format;
 
 /// One message, ready to show.
@@ -17,6 +29,8 @@ pub struct MessageView {
     /// Stream offset, when the message came from a stream.
     pub offset: Option<u64>,
     pub body: BodyView,
+    /// The body as received, for copying and saving.
+    pub raw: Vec<u8>,
     /// The full size on the broker; the body may be shorter.
     pub size: u64,
     /// The broker sent only this many bytes ("Get messages" truncates).
@@ -38,6 +52,7 @@ impl MessageView {
         Self {
             offset: None,
             body: render_body(&bytes),
+            raw: bytes,
             size: m.payload_bytes,
             cut_by_broker: m.truncated().then_some(TRUNCATE_BYTES),
             redelivered: m.redelivered,
@@ -48,19 +63,124 @@ impl MessageView {
         }
     }
 
-    pub fn from_peek(m: &PeekedMessage) -> Self {
+    pub fn from_peek(m: PeekedMessage) -> Self {
         Self {
             offset: m.offset,
             body: render_body(&m.body),
             size: m.body.len() as u64,
+            raw: m.body,
             cut_by_broker: None,
             redelivered: false,
-            exchange: m.exchange.clone(),
-            routing_key: m.routing_key.clone(),
-            properties: m.properties.clone(),
-            headers: m.headers.clone(),
+            exchange: m.exchange,
+            routing_key: m.routing_key,
+            properties: m.properties,
+            headers: m.headers,
         }
     }
+
+    pub fn export(&self) -> MessageExport<'_> {
+        MessageExport {
+            offset: self.offset,
+            exchange: &self.exchange,
+            routing_key: &self.routing_key,
+            redelivered: self.redelivered,
+            properties: &self.properties,
+            headers: &self.headers,
+            body: &self.raw,
+            size: self.size,
+        }
+    }
+}
+
+/// Messages as an indented JSON array.
+pub fn messages_json(messages: Vec<serde_json::Value>) -> String {
+    serde_json::to_string_pretty(&messages).unwrap_or_default()
+}
+
+/// `<name>-<what>.<extension>`, with everything a file system may refuse in
+/// a queue name replaced.
+pub fn file_name(name: &str, what: &str, extension: &str) -> String {
+    let safe: String = name
+        .chars()
+        .take(80)
+        .map(
+            |c| match c.is_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                true => c,
+                false => '_',
+            },
+        )
+        .collect();
+    format!("{safe}-{what}.{extension}")
+}
+
+/// Bodies up to this size are shown as selectable text. Laying out
+/// larger ones is slow; those can still be copied whole.
+const SELECTABLE_LIMIT: usize = 64 * 1024;
+
+/// `text` as a Markdown code block that nothing in the text can close.
+fn fenced(text: &str) -> String {
+    let longest = text
+        .split(|c| c != '`')
+        .map(str::len)
+        .max()
+        .unwrap_or_default();
+    let fence = "`".repeat(longest.max(2) + 1);
+    format!("{fence}\n{text}\n{fence}")
+}
+
+/// The body, selectable with the mouse where that is affordable.
+fn body_view(ix: usize, m: &MessageView, text: String) -> AnyElement {
+    // A code block would wrap a hex dump, which has to keep its columns.
+    if text.len() > SELECTABLE_LIMIT || !matches!(m.body.kind, BodyKind::Json | BodyKind::Text) {
+        return text.into_any_element();
+    }
+    let plain = StyleRefinement::default()
+        .p_0()
+        .m_0()
+        .border_0()
+        .bg(transparent_black());
+    TextView::markdown(("message-text", ix), fenced(&text))
+        .selectable(true)
+        .style(TextViewStyle::default().code_block(plain))
+        .into_any_element()
+}
+
+/// Copy and save buttons under a message.
+fn actions(ix: usize, m: &Rc<MessageView>) -> impl IntoElement {
+    let (body, all, save) = (m.clone(), m.clone(), m.clone());
+    h_flex()
+        .gap_1()
+        .child(
+            Clipboard::new(("copy-body", ix))
+                .label(t!("view.copy_body"))
+                .tooltip(t!("view.copy_body_tooltip"))
+                .value_fn(move |_, _| body_text(&body.raw).0.into()),
+        )
+        .child(
+            Clipboard::new(("copy-message", ix))
+                .label(t!("view.copy_json"))
+                .tooltip(t!("view.copy_json_tooltip"))
+                .value_fn(move |_, _| {
+                    serde_json::to_string_pretty(&all.export().to_json())
+                        .unwrap_or_default()
+                        .into()
+                }),
+        )
+        .child(
+            Button::new(("save-body", ix))
+                .label(t!("view.save_body"))
+                .tooltip(t!("view.save_body_tooltip"))
+                .xsmall()
+                .ghost()
+                .on_click(move |_, window, cx| {
+                    let what = match save.offset {
+                        Some(offset) => format!("body-{offset}"),
+                        None => "body".to_string(),
+                    };
+                    let name = file_name(&save.routing_key, &what, body_extension(&save.raw));
+                    save_file(&name, save.raw.clone(), window, cx);
+                }),
+        )
 }
 
 fn kind_label(kind: BodyKind) -> String {
@@ -73,7 +193,7 @@ fn kind_label(kind: BodyKind) -> String {
     .to_string()
 }
 
-pub fn message_card(ix: usize, m: &MessageView, cx: &App) -> impl IntoElement {
+pub fn message_card(ix: usize, m: &Rc<MessageView>, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let exchange = if m.exchange.is_empty() {
         t!("common.default_exchange").to_string()
@@ -96,7 +216,7 @@ pub fn message_card(ix: usize, m: &MessageView, cx: &App) -> impl IntoElement {
         Some(offset) => t!("view.offset", offset = offset).to_string(),
         None => format!("#{}", ix + 1),
     };
-    let body_text = if m.body.kind == BodyKind::Empty {
+    let shown = if m.body.kind == BodyKind::Empty {
         t!("get.empty_body").to_string()
     } else {
         m.body.text.clone()
@@ -142,7 +262,7 @@ pub fn message_card(ix: usize, m: &MessageView, cx: &App) -> impl IntoElement {
                 .when(m.body.kind == BodyKind::Binary, |this| {
                     this.whitespace_nowrap().overflow_x_scroll()
                 })
-                .child(body_text),
+                .child(body_view(ix, m, shown)),
         )
         .when_some(m.cut_by_broker, |this, limit| {
             this.child(
@@ -175,12 +295,13 @@ pub fn message_card(ix: usize, m: &MessageView, cx: &App) -> impl IntoElement {
                 .iter()
                 .map(|(name, value)| meta(format!("{} {name}", t!("get.header")), value.clone())),
         )
+        .child(actions(ix, m))
 }
 
 #[cfg(test)]
 mod tests {
     // Not `super::*`: GPUI's glob export would shadow `#[test]`.
-    use super::MessageView;
+    use super::{MessageView, fenced, file_name};
     use peekmq_core::body::BodyKind;
     use peekmq_core::{PayloadEncoding, PeekedMessage, ReadMessage, TRUNCATE_BYTES};
 
@@ -223,8 +344,29 @@ mod tests {
     }
 
     #[test]
+    fn a_body_cannot_close_its_own_code_block() {
+        assert_eq!(fenced("a"), "```\na\n```");
+        assert_eq!(fenced("x ```` y"), "`````\nx ```` y\n`````");
+    }
+
+    #[test]
+    fn file_names_are_safe_everywhere() {
+        assert_eq!(
+            file_name("a/b:c*заказ.v2", "body", "json"),
+            "a_b_c_заказ.v2-body.json"
+        );
+    }
+
+    #[test]
+    fn copies_keep_the_body_as_received() {
+        let view = MessageView::from_read(&read(r#"{"a":1}"#, PayloadEncoding::Text, 7));
+        assert_eq!(view.raw, br#"{"a":1}"#);
+        assert_eq!(view.export().to_json()["payload"], r#"{"a":1}"#);
+    }
+
+    #[test]
     fn peeks_carry_their_offset() {
-        let view = MessageView::from_peek(&PeekedMessage {
+        let view = MessageView::from_peek(PeekedMessage {
             offset: Some(9),
             exchange: "ex".into(),
             routing_key: "rk".into(),

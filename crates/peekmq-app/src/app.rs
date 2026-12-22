@@ -18,7 +18,9 @@ mod overview;
 mod publish_form;
 mod queue_actions;
 mod replicas;
+mod save_file;
 
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::{
@@ -175,11 +177,11 @@ enum DetailTab {
 enum MessagesState {
     Idle,
     Loading,
-    Ready(Vec<MessageView>),
+    Ready(Vec<Rc<MessageView>>),
     /// A live tap is running: copies of new messages, newest first.
     /// `received` counts every copy, including ones no longer kept.
     Live {
-        messages: Vec<MessageView>,
+        messages: Vec<Rc<MessageView>>,
         received: usize,
         bindings: usize,
         /// Messages sent straight to the queue are copied too (firehose).

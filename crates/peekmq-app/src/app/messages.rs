@@ -25,9 +25,10 @@ use rust_i18n::t;
 use std::time::Duration;
 
 use super::binding_form::BindingForm;
-use super::message_view::{MessageView, message_card};
+use super::message_view::{MessageView, file_name, message_card, messages_json};
 use super::move_form::MoveForm;
 use super::publish_form::{PublishForm, PublishTarget};
+use super::save_file::save_file;
 use super::{DetailState, FormDone, MessagesState, PeekFrom, PeekMq};
 use crate::i18n::message_error_text;
 use crate::{error_text, runtime};
@@ -238,9 +239,12 @@ impl PeekMq {
                     return;
                 }
                 this.messages = match result {
-                    Ok(messages) => {
-                        MessagesState::Ready(messages.iter().map(MessageView::from_read).collect())
-                    }
+                    Ok(messages) => MessagesState::Ready(
+                        messages
+                            .iter()
+                            .map(|m| MessageView::from_read(m).into())
+                            .collect(),
+                    ),
                     Err(err) => MessagesState::Failed(error_text(&err)),
                 };
                 this.start_polling(cx);
@@ -306,9 +310,12 @@ impl PeekMq {
                     return;
                 }
                 this.messages = match result {
-                    Ok(messages) => {
-                        MessagesState::Ready(messages.iter().map(MessageView::from_peek).collect())
-                    }
+                    Ok(messages) => MessagesState::Ready(
+                        messages
+                            .into_iter()
+                            .map(|m| MessageView::from_peek(m).into())
+                            .collect(),
+                    ),
                     Err(err) => MessagesState::Failed(error_text(&err)),
                 };
                 cx.notify();
@@ -432,7 +439,7 @@ impl PeekMq {
                     messages, received, ..
                 } = &mut self.messages
                 {
-                    messages.insert(0, MessageView::from_peek(&message));
+                    messages.insert(0, MessageView::from_peek(*message).into());
                     messages.truncate(TAP_KEEP);
                     *received += 1;
                 }
@@ -460,6 +467,23 @@ impl PeekMq {
             self.messages = MessagesState::Ready(kept);
         }
         cx.notify();
+    }
+
+    /// Saves every message on screen as one JSON array.
+    fn save_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (MessagesState::Ready(messages) | MessagesState::Live { messages, .. }) =
+            &self.messages
+        else {
+            return;
+        };
+        let name = self.selected.as_ref().map_or("messages", |key| &key.name);
+        let text = messages_json(messages.iter().map(|m| m.export().to_json()).collect());
+        save_file(
+            &file_name(name, "messages", "json"),
+            text.into_bytes(),
+            window,
+            cx,
+        );
     }
 
     pub(super) fn render_messages_tab(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -660,10 +684,29 @@ impl PeekMq {
                 .into_any_element(),
         };
 
+        let shown = match &self.messages {
+            MessagesState::Ready(messages) | MessagesState::Live { messages, .. } => messages.len(),
+            _ => 0,
+        };
+        let save_all = (shown > 0).then(|| {
+            h_flex()
+                .items_center()
+                .justify_between()
+                .child(muted(&t!("view.shown", count = shown), cx))
+                .child(
+                    Button::new("save-all")
+                        .label(t!("view.save_all"))
+                        .xsmall()
+                        .outline()
+                        .on_click(cx.listener(|this, _, window, cx| this.save_all(window, cx))),
+                )
+        });
+
         v_flex()
             .gap_3()
             .child(controls)
             .child(notice)
+            .children(save_all)
             .child(body)
             .into_any_element()
     }

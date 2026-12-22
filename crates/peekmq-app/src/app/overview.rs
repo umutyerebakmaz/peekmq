@@ -4,8 +4,6 @@
 //! Import changes the broker, so it first shows what the file would add and
 //! overwrite, and asks.
 
-use std::path::PathBuf;
-
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _, WindowExt as _,
     button::{Button, ButtonVariant},
@@ -24,6 +22,7 @@ use rust_i18n::t;
 
 use super::PeekMq;
 use super::detail_panel::section_title;
+use super::save_file::start_folder;
 use crate::{error_text, format, metrics, runtime};
 
 /// `3 d 4 h`, `5 h 12 min`, `12 min`.
@@ -53,14 +52,6 @@ fn definition_kind(kind: DefinitionKind) -> String {
         DefinitionKind::Bindings => t!("definitions.kind.bindings"),
     }
     .into()
-}
-
-/// Where a file dialog starts: the home folder when there is one.
-fn start_folder() -> PathBuf {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 impl PeekMq {

@@ -12,6 +12,9 @@ All notable changes to PeekMQ are listed here. The format follows
   again with one click. Enter connects from any field. Passwords go to the system keychain (Windows
   Credential Manager, macOS Keychain, Secret Service on Linux), never to a
   file.
+- **Copy and save messages:** select text in a body, copy the body or the
+  whole message as JSON, save a body to a file, or save every message shown
+  as one JSON file.
 - **Settings are remembered:** language, theme and refresh interval survive a
   restart.
 
