@@ -77,6 +77,8 @@ pub fn error_text(err: &CoreError) -> String {
         CoreError::EmptyUrl => t!("error.empty_url").into(),
         CoreError::UnsupportedScheme => t!("error.scheme").into(),
         CoreError::Http(reason) => reason.clone(),
+        CoreError::Timeout => t!("error.timeout").into(),
+        CoreError::ActionTimeout => t!("error.action_timeout").into(),
         CoreError::Input(input) => input_error_text(*input),
         CoreError::QueueExists(key) => {
             t!("error.queue_exists", name = key.name, vhost = key.vhost).into()

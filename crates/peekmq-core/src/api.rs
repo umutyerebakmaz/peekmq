@@ -1,52 +1,68 @@
 //! A small Management HTTP API client shared by every read and action.
 
+use std::time::Duration;
+
 use serde::de::DeserializeOwned;
 
 use crate::{ConnectionProfile, CoreError};
 
+/// How long a connection attempt, over HTTP or AMQP, may take.
+pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long a read may take. A frozen broker keeps its sockets open and
+/// never answers, so without this a poll would wait forever.
+const READ_TIMEOUT: Duration = Duration::from_secs(15);
+/// How long a change may take: importing definitions or deleting a large
+/// queue is slow on a healthy broker.
+const ACTION_TIMEOUT: Duration = Duration::from_secs(120);
+
 pub(crate) struct Api<'a> {
     http: reqwest::Client,
     endpoint: String,
+    read_timeout: Duration,
     profile: &'a ConnectionProfile,
 }
 
 impl<'a> Api<'a> {
     pub(crate) fn new(profile: &'a ConnectionProfile) -> Result<Self, CoreError> {
+        let http = reqwest::Client::builder()
+            .connect_timeout(CONNECT_TIMEOUT)
+            .build()
+            .map_err(|e| CoreError::Http(e.to_string()))?;
         Ok(Self {
-            http: reqwest::Client::new(),
+            http,
+            read_timeout: READ_TIMEOUT,
             endpoint: profile.api_endpoint()?,
             profile,
         })
     }
 
     fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
+        let timeout = if method == reqwest::Method::GET {
+            self.read_timeout
+        } else {
+            ACTION_TIMEOUT
+        };
         self.http
             .request(method, format!("{}/{path}", self.endpoint))
+            .timeout(timeout)
             .basic_auth(&self.profile.username, Some(&self.profile.password))
     }
 
     /// Sends a request and turns a non-2xx answer into the broker's own
     /// reason (`PRECONDITION_FAILED - …`), which is what the user needs to see.
     async fn send(&self, request: reqwest::RequestBuilder) -> Result<reqwest::Response, CoreError> {
-        let response = request
-            .send()
-            .await
-            .map_err(|e| CoreError::Http(e.without_url().to_string()))?;
-        let status = response.status();
-        if status.is_success() {
-            return Ok(response);
-        }
-        let body = response.text().await.unwrap_or_default();
-        Err(CoreError::Http(broker_reason(status, &body)))
+        let response = request.send().await.map_err(action_error)?;
+        checked(response).await
     }
 
     /// `GET {endpoint}/{path}`; `path` must already be percent-encoded.
     pub(crate) async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, CoreError> {
-        self.send(self.request(reqwest::Method::GET, path))
-            .await?
-            .json()
+        let response = self
+            .request(reqwest::Method::GET, path)
+            .send()
             .await
-            .map_err(|e| CoreError::Http(e.without_url().to_string()))
+            .map_err(read_error)?;
+        checked(response).await?.json().await.map_err(read_error)
     }
 
     /// `GET`, with `None` on 404 (an endpoint older brokers do not have).
@@ -58,14 +74,10 @@ impl<'a> Api<'a> {
             .request(reqwest::Method::GET, path)
             .send()
             .await
-            .map_err(|e| CoreError::Http(e.without_url().to_string()))?;
+            .map_err(read_error)?;
         match response.status() {
             reqwest::StatusCode::NOT_FOUND => Ok(None),
-            s if s.is_success() => response
-                .json()
-                .await
-                .map(Some)
-                .map_err(|e| CoreError::Http(e.without_url().to_string())),
+            s if s.is_success() => response.json().await.map(Some).map_err(read_error),
             s => {
                 let body = response.text().await.unwrap_or_default();
                 Err(CoreError::Http(broker_reason(s, &body)))
@@ -79,7 +91,7 @@ impl<'a> Api<'a> {
             .request(reqwest::Method::GET, path)
             .send()
             .await
-            .map_err(|e| CoreError::Http(e.without_url().to_string()))?;
+            .map_err(read_error)?;
         match response.status() {
             s if s.is_success() => Ok(true),
             reqwest::StatusCode::NOT_FOUND => Ok(false),
@@ -110,7 +122,7 @@ impl<'a> Api<'a> {
             .await?
             .json()
             .await
-            .map_err(|e| CoreError::Http(e.without_url().to_string()))
+            .map_err(action_error)
     }
 
     /// `POST` a JSON body when the answer carries nothing we need.
@@ -145,6 +157,33 @@ impl<'a> Api<'a> {
     }
 }
 
+/// A failed read. Never carries the URL, which could hold credentials.
+fn read_error(error: reqwest::Error) -> CoreError {
+    if error.is_timeout() {
+        return CoreError::Timeout;
+    }
+    CoreError::Http(error.without_url().to_string())
+}
+
+/// A failed change. When no answer came the change may still have been made,
+/// unless the broker was never reached.
+fn action_error(error: reqwest::Error) -> CoreError {
+    if error.is_timeout() && !error.is_connect() {
+        return CoreError::ActionTimeout;
+    }
+    read_error(error)
+}
+
+/// Passes a 2xx answer on and turns any other into the broker's reason.
+async fn checked(response: reqwest::Response) -> Result<reqwest::Response, CoreError> {
+    let status = response.status();
+    if status.is_success() {
+        return Ok(response);
+    }
+    let body = response.text().await.unwrap_or_default();
+    Err(CoreError::Http(broker_reason(status, &body)))
+}
+
 /// The Management API answers errors as `{"error": "...", "reason": "..."}`.
 fn broker_reason(status: reqwest::StatusCode, body: &str) -> String {
     let parsed: Option<serde_json::Value> = serde_json::from_str(body).ok();
@@ -177,7 +216,51 @@ pub(crate) fn segment(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::segment;
+    use std::time::Duration;
+
+    use super::{Api, segment};
+    use crate::{ConnectionProfile, CoreError};
+
+    /// A broker that accepts connections and never answers.
+    fn frozen_broker() -> (std::net::TcpListener, ConnectionProfile) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let profile = ConnectionProfile {
+            url: format!("http://{}", listener.local_addr().unwrap()),
+            ..ConnectionProfile::local_default()
+        };
+        (listener, profile)
+    }
+
+    #[tokio::test]
+    async fn a_frozen_broker_times_out() {
+        let (_listener, profile) = frozen_broker();
+        let mut api = Api::new(&profile).unwrap();
+        api.read_timeout = Duration::from_millis(100);
+        let read = api.get::<serde_json::Value>("overview").await;
+        assert!(matches!(read, Err(CoreError::Timeout)), "{read:?}");
+        assert!(matches!(
+            api.get_optional::<serde_json::Value>("overview").await,
+            Err(CoreError::Timeout)
+        ));
+        assert!(matches!(
+            api.exists("overview").await,
+            Err(CoreError::Timeout)
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_change_without_an_answer_is_told_apart() {
+        let (_listener, profile) = frozen_broker();
+        let api = Api::new(&profile).unwrap();
+        let request = api
+            .request(reqwest::Method::DELETE, "queues/%2F/q")
+            .timeout(Duration::from_millis(100));
+        let result = api.send(request).await;
+        assert!(
+            matches!(result, Err(CoreError::ActionTimeout)),
+            "{result:?}"
+        );
+    }
 
     #[test]
     fn encodes_path_segments() {

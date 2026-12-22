@@ -12,13 +12,14 @@
 use std::time::Duration;
 
 use futures_lite::StreamExt;
-use lapin::options::{BasicAckOptions, BasicCancelOptions, BasicConsumeOptions, BasicQosOptions};
+use lapin::options::{BasicAckOptions, BasicConsumeOptions, BasicQosOptions};
 use lapin::types::{AMQPValue, FieldTable, LongString, ShortString};
 use lapin::uri::{AMQPAuthority, AMQPScheme, AMQPUri, AMQPUserInfo};
-use lapin::{BasicProperties, Connection, ConnectionProperties};
+use lapin::{BasicProperties, Connection, ConnectionProperties, Consumer};
 use serde::Deserialize;
+use tokio::time::timeout;
 
-use crate::api::{Api, segment};
+use crate::api::{Api, CONNECT_TIMEOUT, segment};
 use crate::{ConnectionProfile, CoreError, QueueKey};
 
 /// The most messages one peek returns.
@@ -107,23 +108,43 @@ pub async fn peek_stream(
     ensure_stream(profile, key).await?;
 
     let uri = amqp_uri(profile, &key.vhost, options.port)?;
-    let connection = Connection::connect_uri(uri, ConnectionProperties::default())
-        .await
-        .map_err(|e| amqp_error(profile, &e))?;
-    let result = read(&connection, key, start, max, options.idle).await;
-    let _ = connection
-        .close(200, ShortString::from("peekmq peek done"))
-        .await;
+    let connection = connect(profile, uri).await?;
+    let result = match timeout(CONNECT_TIMEOUT, open(&connection, key, start, max)).await {
+        Ok(Ok(consumer)) => read(consumer, start, max, options.idle).await,
+        Ok(Err(e)) => Err(e),
+        Err(_) => {
+            close(&connection, "peekmq peek failed").await;
+            return Err(CoreError::Timeout);
+        }
+    };
+    close(&connection, "peekmq peek done").await;
     result.map_err(|e| amqp_error(profile, &e))
 }
 
-async fn read(
+/// Opens an AMQP connection, giving up on a broker that never answers.
+pub(crate) async fn connect(
+    profile: &ConnectionProfile,
+    uri: AMQPUri,
+) -> Result<Connection, CoreError> {
+    let connecting = Connection::connect_uri(uri, ConnectionProperties::default());
+    match timeout(CONNECT_TIMEOUT, connecting).await {
+        Ok(result) => result.map_err(|e| amqp_error(profile, &e)),
+        Err(_) => Err(CoreError::Timeout),
+    }
+}
+
+/// Closes a connection politely, without waiting on a frozen broker.
+pub(crate) async fn close(connection: &Connection, reason: &str) {
+    let closing = connection.close(200, ShortString::from(reason));
+    let _ = timeout(Duration::from_secs(5), closing).await;
+}
+
+async fn open(
     connection: &Connection,
     key: &QueueKey,
     start: StreamStart,
     max: usize,
-    idle: Duration,
-) -> Result<Vec<PeekedMessage>, lapin::Error> {
+) -> Result<Consumer, lapin::Error> {
     let channel = connection.create_channel().await?;
     // Streams require a prefetch and manual acks; acks only grant credit,
     // they never remove anything from a stream.
@@ -136,19 +157,25 @@ async fn read(
 
     let mut arguments = FieldTable::default();
     arguments.insert(ShortString::from("x-stream-offset"), start.argument());
-    let tag = ShortString::from("peekmq-peek");
-    let mut consumer = channel
+    channel
         .basic_consume(
             ShortString::from(key.name.as_str()),
-            tag.clone(),
+            ShortString::from("peekmq-peek"),
             BasicConsumeOptions::default(),
             arguments,
         )
-        .await?;
+        .await
+}
 
+async fn read(
+    mut consumer: Consumer,
+    start: StreamStart,
+    max: usize,
+    idle: Duration,
+) -> Result<Vec<PeekedMessage>, lapin::Error> {
     let mut messages = Vec::new();
     while messages.len() < max {
-        let delivery = match tokio::time::timeout(idle, consumer.next()).await {
+        let delivery = match timeout(idle, consumer.next()).await {
             Ok(Some(delivery)) => delivery?,
             Ok(None) | Err(_) => break,
         };
@@ -164,9 +191,7 @@ async fn read(
         }
     }
 
-    let _ = channel
-        .basic_cancel(tag, BasicCancelOptions::default())
-        .await;
+    // Closing the connection, which the caller does next, ends the consumer.
     Ok(messages)
 }
 
