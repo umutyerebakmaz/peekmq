@@ -10,6 +10,7 @@ mod bindings;
 pub mod body;
 mod cluster;
 mod connections;
+mod dead_letters;
 mod detail;
 mod exchanges;
 pub mod export;
@@ -41,6 +42,10 @@ pub use connections::{
     ChannelConsumer, ChannelDetail, ChannelSummary, CloseReasonError, ConnectionDetail,
     ConnectionSummary, MAX_REASON, TlsInfo, close_connection, load_channel_detail,
     load_connection_detail, validate_close_reason,
+};
+pub use dead_letters::{
+    DeadLetterQueue, Death, DeathReason, HeldMessage, Hold, MAX_HOLD, Resend, hold_messages,
+    load_dead_letter_queues,
 };
 pub use detail::{BindingInfo, ConsumerInfo, QueueDetail, QueueKey, load_queue_detail};
 pub use exchanges::{
@@ -182,6 +187,18 @@ pub enum CoreError {
     /// The queue is bound only to the default exchange; nothing can be copied.
     #[error("the queue has no bindings a tap can copy")]
     NothingToTap,
+    /// The broker took held messages back; they are in the queue again.
+    #[error("the messages are no longer held")]
+    HoldLost,
+    /// No queue would have received the message, so nothing was changed.
+    #[error("no queue matches this exchange and routing key")]
+    NotRouted,
+    /// The destination refused the message, for example because it is full.
+    #[error("the broker did not accept the message")]
+    NotConfirmed,
+    /// The copy arrived, but the original could not be removed.
+    #[error("the message was sent, but the original is still in the queue")]
+    ResentNotRemoved,
 }
 
 /// Normalizes what a user types into the Management API endpoint.

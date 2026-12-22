@@ -6,6 +6,7 @@ mod binding_form;
 mod clients;
 mod close_connection;
 mod connect_form;
+mod dead_letters;
 mod detail_panel;
 mod exchanges;
 mod form;
@@ -18,6 +19,7 @@ mod overview;
 mod publish_form;
 mod queue_actions;
 mod replicas;
+mod resend_form;
 mod save_file;
 
 use std::rc::Rc;
@@ -46,6 +48,7 @@ use peekmq_core::{
 use access::AccessPage;
 use clients::{ChannelTable, ClientKind, ConnectionTable, Loaded};
 use connect_form::PendingSave;
+use dead_letters::DeadLettersPage;
 use exchanges::ExchangeDetailState;
 use message_view::MessageView;
 use replicas::ReplicasState;
@@ -103,6 +106,7 @@ enum Page {
     Overview,
     Queues,
     Exchanges,
+    DeadLetters,
     Connections,
     Channels,
     Admin,
@@ -111,10 +115,11 @@ enum Page {
 }
 
 impl Page {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 9] = [
         Self::Overview,
         Self::Queues,
         Self::Exchanges,
+        Self::DeadLetters,
         Self::Connections,
         Self::Channels,
         Self::Admin,
@@ -127,6 +132,7 @@ impl Page {
             Self::Overview => t!("page.overview"),
             Self::Queues => t!("page.queues"),
             Self::Exchanges => t!("page.exchanges"),
+            Self::DeadLetters => t!("page.dead_letters"),
             Self::Connections => t!("page.connections"),
             Self::Channels => t!("page.channels"),
             Self::Admin => t!("page.admin"),
@@ -239,6 +245,7 @@ pub struct PeekMq {
     connection_table: Entity<ConnectionTable>,
     channel_table: Entity<ChannelTable>,
     access: Entity<AccessPage>,
+    dead_letters: Entity<DeadLettersPage>,
     page: Page,
     /// Preferences and saved connections, written to disk on every change.
     store: Store,
@@ -311,6 +318,7 @@ impl PeekMq {
         let connection_table = cx.new(|cx| TableState::new(ListTable::default(), window, cx));
         let channel_table = cx.new(|cx| TableState::new(ListTable::default(), window, cx));
         let access = cx.new(|cx| AccessPage::new(window, cx));
+        let dead_letters = cx.new(|cx| DeadLettersPage::new(window, cx));
         let get_count = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value("5")
@@ -429,6 +437,7 @@ impl PeekMq {
             connection_table,
             channel_table,
             access,
+            dead_letters,
             page: Page::Queues,
             store: cx.global::<Store>().clone(),
             store_error: None,
@@ -549,6 +558,8 @@ impl PeekMq {
         self.link = Link::Disconnected;
         self.access
             .update(cx, |access, cx| access.set_profile(None, cx));
+        self.dead_letters
+            .update(cx, |page, cx| page.set_profile(None, cx));
         self.connection_table.update(cx, |table, cx| {
             table.delegate_mut().clear();
             table.refresh(cx);
@@ -618,6 +629,9 @@ impl PeekMq {
         if page == Page::Admin && self.page != Page::Admin {
             self.access.update(cx, |access, cx| access.load(cx));
         }
+        if page == Page::DeadLetters && self.page != Page::DeadLetters {
+            self.dead_letters.update(cx, |page, cx| page.load(cx));
+        }
         self.page = page;
         if refresh {
             // Read that page's list now instead of at the next tick.
@@ -660,6 +674,9 @@ impl PeekMq {
                 self.apply_exchanges(snapshot.exchanges.clone(), cx);
                 self.apply_clients(snapshot.connections.clone(), snapshot.channels.clone(), cx);
                 self.snapshot = Some(snapshot);
+                if self.page == Page::DeadLetters {
+                    self.dead_letters.update(cx, |page, cx| page.load(cx));
+                }
                 self.link = Link::Live;
                 self.save_pending(cx);
             }
@@ -1006,6 +1023,7 @@ impl PeekMq {
     fn render_status_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let stale = self.stale_age();
+        let held = self.dead_letters.read(cx).held();
         let (dot, text) = match (&self.link, &self.snapshot) {
             (Link::Live, Some(_)) if stale.is_some() => (theme.warning, t!("status.no_answer")),
             (Link::Disconnected, _) => (theme.muted_foreground, t!("status.not_connected")),
@@ -1066,6 +1084,11 @@ impl PeekMq {
                     .child(t!("status.data_age", count = age.as_secs()))
             })))
             .left(div().children(counts))
+            .left(div().children((held > 0).then(|| {
+                div()
+                    .text_color(theme.warning)
+                    .child(t!("status.held", count = held))
+            })))
             .right(div().children(versions))
             .right(div().child(refresh))
     }
@@ -1169,9 +1192,10 @@ impl Render for PeekMq {
             Page::Exchanges => self.render_exchanges(cx),
             Page::Connections => self.render_client_page(ClientKind::Connection, cx),
             Page::Channels => self.render_client_page(ClientKind::Channel, cx),
-            Page::Admin if self.snapshot.is_none() => {
+            Page::DeadLetters | Page::Admin if self.snapshot.is_none() => {
                 self.render_connect_form(cx).into_any_element()
             }
+            Page::DeadLetters => self.dead_letters.clone().into_any_element(),
             Page::Admin => self.access.clone().into_any_element(),
         };
 

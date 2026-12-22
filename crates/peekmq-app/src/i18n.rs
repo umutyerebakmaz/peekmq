@@ -105,6 +105,10 @@ pub fn error_text(err: &CoreError) -> String {
             t!("error.exchange_missing", name = key.name, vhost = key.vhost).into()
         }
         CoreError::NothingToTap => t!("error.nothing_to_tap").into(),
+        CoreError::HoldLost => t!("error.hold_lost").into(),
+        CoreError::NotRouted => t!("error.not_routed").into(),
+        CoreError::NotConfirmed => t!("error.not_confirmed").into(),
+        CoreError::ResentNotRemoved => t!("error.resent_not_removed").into(),
         CoreError::Access(err) => access_error_text(*err),
         CoreError::Policy(err) => policy_error_text(*err),
         CoreError::UserMissing(name) => t!("user.missing", name = name).into(),

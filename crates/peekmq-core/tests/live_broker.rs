@@ -751,3 +751,174 @@ async fn reads_replicas_of_quorum_queues_and_streams() {
         delete_queue(&profile, &key).await.expect("delete");
     }
 }
+
+#[tokio::test]
+#[ignore = "needs a local RabbitMQ with the management plugin"]
+async fn holds_resends_and_releases_dead_letters() {
+    use lapin::options::QueueDeclareOptions;
+    use lapin::types::FieldTable;
+    use peekmq_core::{
+        AmqpOptions, CoreError, DeathReason, QueueKey, Resend, hold_messages,
+        load_dead_letter_queues,
+    };
+
+    let profile = ConnectionProfile::local_default();
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let source = format!("peekmq-live-src-{nanos}");
+    let dead = format!("peekmq-live-dlq-{nanos}");
+    let uri = format!("amqp://guest:{}@localhost:5672/%2F", ["gu", "est"].concat());
+    let connection = lapin::Connection::connect(&uri, lapin::ConnectionProperties::default())
+        .await
+        .expect("amqp connect");
+    let channel = connection.create_channel().await.expect("channel");
+    let declare = async |name: &str, arguments: FieldTable| {
+        let options = QueueDeclareOptions {
+            durable: true,
+            ..Default::default()
+        };
+        channel
+            .queue_declare(name.into(), options, arguments)
+            .await
+            .expect("declare")
+            .message_count()
+    };
+    let text = |s: &str| lapin::types::AMQPValue::LongString(s.into());
+    let mut quorum = FieldTable::default();
+    quorum.insert("x-queue-type".into(), text("quorum"));
+    declare(&dead, quorum.clone()).await;
+    let mut arguments = quorum.clone();
+    arguments.insert("x-dead-letter-exchange".into(), text(""));
+    arguments.insert("x-dead-letter-routing-key".into(), text(&dead));
+    declare(&source, arguments.clone()).await;
+
+    // Three messages, each refused by a consumer.
+    let mut headers = FieldTable::default();
+    headers.insert("attempt".into(), lapin::types::AMQPValue::LongLongInt(7));
+    for body in ["one", "two", "three"] {
+        channel
+            .basic_publish(
+                "".into(),
+                source.as_str().into(),
+                Default::default(),
+                body.as_bytes(),
+                lapin::BasicProperties::default().with_headers(headers.clone()),
+            )
+            .await
+            .expect("publish");
+    }
+    let mut refused = 0;
+    for _ in 0..50 {
+        if let Some(got) = channel
+            .basic_get(source.as_str().into(), Default::default())
+            .await
+            .expect("get")
+        {
+            got.delivery
+                .reject(Default::default())
+                .await
+                .expect("reject");
+            refused += 1;
+        }
+        if refused == 3 && declare(&dead, quorum.clone()).await == 3 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(refused, 3);
+
+    let key = QueueKey {
+        vhost: "/".into(),
+        name: dead.clone(),
+    };
+    let listed = load_dead_letter_queues(&profile).await.expect("list");
+    let found = listed.iter().find(|q| q.key == key).expect("listed");
+    assert_eq!(found.sources, std::slice::from_ref(&source));
+
+    // Releasing more often than the delivery limit (20) must lose nothing.
+    for _ in 0..25 {
+        let (hold, messages) = hold_messages(&profile, &key, 10, AmqpOptions::default())
+            .await
+            .expect("hold");
+        assert_eq!(messages.len(), 3);
+        hold.release().await;
+    }
+
+    let (mut hold, messages) = hold_messages(&profile, &key, 10, AmqpOptions::default())
+        .await
+        .expect("hold");
+    assert_eq!(declare(&dead, quorum.clone()).await, 0, "held, not ready");
+    let first = &messages[0];
+    assert_eq!(first.deaths[0].queue, source);
+    assert_eq!(first.deaths[0].reason, DeathReason::Rejected);
+    assert_eq!(first.message.headers, [("attempt".into(), "7".into())]);
+
+    let to = |exchange: &str, key: &str, body: Option<&str>| Resend {
+        exchange: exchange.into(),
+        routing_key: key.into(),
+        body: body.map(|b| b.as_bytes().to_vec()),
+    };
+    // Neither a missing queue nor a missing exchange loses the message.
+    let unrouted = hold.resend(first.id, &to("", "no-such-queue", None)).await;
+    assert!(
+        matches!(unrouted, Err(CoreError::NotRouted)),
+        "{unrouted:?}"
+    );
+    let missing = hold
+        .resend(first.id, &to("no-such-exchange", "x", None))
+        .await;
+    assert!(matches!(missing, Err(CoreError::Amqp(_))), "{missing:?}");
+    assert!(hold.is_alive());
+
+    hold.resend(first.id, &to("", &source, None))
+        .await
+        .expect("unchanged");
+    hold.resend(messages[1].id, &to("", &source, Some("edited")))
+        .await
+        .expect("edited");
+    let again = hold.resend(first.id, &to("", &source, None)).await;
+    assert!(matches!(again, Err(CoreError::HoldLost)), "sent only once");
+    hold.release().await;
+
+    let mut bodies = Vec::new();
+    for _ in 0..2 {
+        let got = channel
+            .basic_get(source.as_str().into(), Default::default())
+            .await
+            .expect("get")
+            .expect("message is back");
+        let headers = got.delivery.properties.headers().clone().unwrap();
+        assert!(
+            headers
+                .inner()
+                .keys()
+                .all(|k| !k.as_str().contains("death"))
+        );
+        bodies.push(String::from_utf8(got.delivery.data.clone()).unwrap());
+    }
+    assert_eq!(
+        bodies,
+        [
+            String::from_utf8(first.message.body.clone()).unwrap(),
+            "edited".into()
+        ]
+    );
+    let mut left = 0;
+    for _ in 0..20 {
+        left = declare(&dead, quorum.clone()).await;
+        if left == 1 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(left, 1, "the one not sent went back");
+
+    for name in [&source, &dead] {
+        channel
+            .queue_delete(name.as_str().into(), Default::default())
+            .await
+            .expect("cleanup");
+    }
+}

@@ -15,6 +15,11 @@ All notable changes to PeekMQ are listed here. The format follows
 - **Copy and save messages:** select text in a body, copy the body or the
   whole message as JSON, save a body to a file, or save every message shown
   as one JSON file.
+- **Dead letters:** a page that lists the queues collecting dead letters and
+  shows why each message is there, which queue it came from, when and how
+  often. Send selected messages back, or edit one and send it anywhere. The
+  messages are held while you look at them (PeekMQ asks first), and one only
+  leaves the queue after the broker has confirmed its copy.
 - **Settings are remembered:** language, theme and refresh interval survive a
   restart.
 
