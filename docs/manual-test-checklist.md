@@ -250,6 +250,9 @@ cargo run -p peekmq
 - [ ] 10.3 Appearance: Light and Dark switch the whole window.
 - [ ] 10.4 Refresh interval: 2 s, 5 s, 10 s, 30 s and Paused; the status bar follows ("Refresh paused" stops the counters).
 - [ ] 10.5 Disconnect returns to the connect form.
+- [ ] 10.6 Close and reopen the app: language, theme and refresh interval are as you left them.
+- [ ] 10.7 Connect with "Save this connection" ticked, reopen the app: one click on the saved connection connects. The password is in the system keychain (Windows Credential Manager, macOS Keychain) and not in `peekmq/settings.json`.
+- [ ] 10.8 Removing a saved connection asks first and also removes its keychain entry.
 
 ## 11. About
 

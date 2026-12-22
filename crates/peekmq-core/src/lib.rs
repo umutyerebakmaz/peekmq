@@ -100,13 +100,25 @@ impl ConnectionProfile {
         api_endpoint(&self.url)
     }
 
+    /// The Management address with its scheme, without `/api` and without any
+    /// credentials typed into it: `https://mq.example.com:15671`.
+    pub fn address(&self) -> Result<String, CoreError> {
+        let endpoint = self.api_endpoint()?;
+        let (scheme, rest) = endpoint.split_once("://").unwrap_or(("http", &endpoint));
+        let rest = rest.trim_end_matches("/api");
+        let (authority, path) = match rest.find('/') {
+            Some(at) => rest.split_at(at),
+            None => (rest, ""),
+        };
+        let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+        Ok(format!("{scheme}://{host}{path}"))
+    }
+
     /// `host:port` of the Management API, for display. Never includes credentials.
     pub fn display_address(&self) -> String {
-        let endpoint = self.api_endpoint().unwrap_or_else(|_| self.url.clone());
-        let without_scheme = endpoint
-            .split_once("://")
-            .map_or(&*endpoint, |(_, rest)| rest);
-        without_scheme.trim_end_matches("/api").to_string()
+        let address = self.address().unwrap_or_default();
+        let host = address.split_once("://").map_or("", |(_, rest)| rest);
+        host.to_string()
     }
 }
 
@@ -258,6 +270,29 @@ pub async fn load_snapshot_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn addresses_carry_no_credentials() {
+        let address = |url: &str| {
+            let profile = ConnectionProfile {
+                url: url.into(),
+                ..ConnectionProfile::local_default()
+            };
+            (profile.address().unwrap(), profile.display_address())
+        };
+        assert_eq!(
+            address("localhost:15672/"),
+            ("http://localhost:15672".into(), "localhost:15672".into())
+        );
+        let user_info = ["user", "p@ss"].join(":");
+        assert_eq!(
+            address(&format!("https://{user_info}@mq.example.com/rabbit/api")),
+            (
+                "https://mq.example.com/rabbit".into(),
+                "mq.example.com/rabbit".into()
+            )
+        );
+    }
 
     #[test]
     fn api_endpoint_accepts_common_inputs() {
