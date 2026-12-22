@@ -51,8 +51,9 @@ are closed source and paid. PeekMQ aims to be the free, open alternative.
 - [x] Exchanges, connections and channels
 - [x] Admin: users, virtual hosts, permissions, limits, policies, feature flags
 - [x] Saved connections, passwords in the OS keychain
+- [x] Dead-letter queues: why each message is there, send back, edit and send
 - [ ] A routing graph
-- [ ] Dead-letter queues: inspect, filter, republish with throttling
+- [ ] Dead-letter queues: filter, republish with throttling
 - [ ] Multiple clusters side by side
 - [ ] More brokers: Kafka, NATS, MQTT, Redis Streams
 

@@ -835,7 +835,7 @@ async fn holds_resends_and_releases_dead_letters() {
     };
     let listed = load_dead_letter_queues(&profile).await.expect("list");
     let found = listed.iter().find(|q| q.key == key).expect("listed");
-    assert_eq!(found.sources, [source.clone()]);
+    assert_eq!(found.sources, std::slice::from_ref(&source));
 
     // Releasing more often than the delivery limit (20) must lose nothing.
     for _ in 0..25 {

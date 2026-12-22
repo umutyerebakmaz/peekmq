@@ -58,6 +58,9 @@ impl PeekMq {
         self.histories.clear();
         self.connected_at = Instant::now();
         self.link = Link::Connecting;
+        self.dead_letters.update(cx, |page, cx| {
+            page.set_profile(Some(profile.clone()), cx);
+        });
         self.access.update(cx, |access, cx| {
             access.set_profile(Some(profile), cx);
             if self.page == Page::Admin {

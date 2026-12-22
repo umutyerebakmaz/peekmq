@@ -3412,3 +3412,214 @@ replica.errored:
   de: Fehler
   ru: Ошибки
   zh-CN: 错误
+
+page.dead_letters:
+  en: "Dead letters"
+  de: "Dead Letters"
+  ru: "Недоставленные"
+  zh-CN: "死信"
+status.held:
+  en: "Held messages: %{count}"
+  de: "Gehaltene Nachrichten: %{count}"
+  ru: "Удерживается сообщений: %{count}"
+  zh-CN: "已持有消息：%{count}"
+dead.none:
+  en: "No queue collects dead letters. A queue does once another queue names a dead letter exchange that routes to it."
+  de: "Keine Queue sammelt Dead Letters. Das geschieht, sobald eine andere Queue einen Dead-Letter-Exchange nennt, der zu ihr leitet."
+  ru: "Ни одна очередь не собирает недоставленные сообщения. Для этого у другой очереди должен быть указан dead letter exchange, который ведёт в неё."
+  zh-CN: "没有收集死信的队列。当其他队列指定的死信交换机路由到某个队列时，该队列才会收集死信。"
+dead.choose:
+  en: "Choose a queue to see why its messages were dead-lettered."
+  de: "Wähle eine Queue, um zu sehen, warum ihre Nachrichten dort gelandet sind."
+  ru: "Выберите очередь, чтобы увидеть, почему сообщения попали в неё."
+  zh-CN: "选择一个队列，查看其中的消息为何成为死信。"
+dead.sources:
+  en: "Collects from: %{names}"
+  de: "Sammelt aus: %{names}"
+  ru: "Собирает из: %{names}"
+  zh-CN: "来源：%{names}"
+dead.stream:
+  en: "This queue is a stream. Peek at it on the Queues page; reading a stream changes nothing."
+  de: "Diese Queue ist ein Stream. Sieh ihn dir auf der Seite „Queues“ an; das Lesen eines Streams verändert nichts."
+  ru: "Эта очередь является потоком. Просмотрите её на странице «Очереди»: чтение потока ничего не меняет."
+  zh-CN: "此队列是流。请在“队列”页面查看，读取流不会改变任何内容。"
+dead.open:
+  en: "Open messages"
+  de: "Nachrichten öffnen"
+  ru: "Открыть сообщения"
+  zh-CN: "打开消息"
+dead.warning_title:
+  en: "Opening messages takes them off the queue"
+  de: "Öffnen nimmt Nachrichten aus der Queue"
+  ru: "Открытие забирает сообщения из очереди"
+  zh-CN: "打开消息会将其从队列中取出"
+dead.warning:
+  en: "PeekMQ holds the messages while you look at them, so no consumer receives them. Those you do not send go back when you release them, choose another queue or close PeekMQ. They are then marked redelivered and their order can change."
+  de: "PeekMQ hält die Nachrichten, während du sie ansiehst, daher erhält sie kein Consumer. Was du nicht sendest, geht zurück, wenn du es freigibst, eine andere Queue wählst oder PeekMQ schließt. Die Nachrichten sind dann als erneut zugestellt markiert und ihre Reihenfolge kann sich ändern."
+  ru: "PeekMQ удерживает сообщения, пока вы их просматриваете, и потребители их не получают. Неотправленные сообщения вернутся, когда вы их освободите, выберете другую очередь или закроете PeekMQ. Они будут помечены как повторно доставленные, а их порядок может измениться."
+  zh-CN: "查看期间 PeekMQ 会持有这些消息，消费者无法收到它们。未发送的消息会在您释放、选择其他队列或关闭 PeekMQ 时放回，届时会被标记为重新投递，顺序可能改变。"
+dead.confirm_title:
+  en: "Open messages of \"%{name}\"?"
+  de: "Nachrichten aus „%{name}“ öffnen?"
+  ru: "Открыть сообщения из «%{name}»?"
+  zh-CN: "打开“%{name}”中的消息？"
+dead.confirm_description:
+  en: "Messages taken off the queue and held: up to %{count}. No consumer receives them until you release them. Released messages are marked redelivered and may change position."
+  de: "Nachrichten, die aus der Queue genommen und gehalten werden: bis zu %{count}. Kein Consumer erhält sie, bis du sie freigibst. Freigegebene Nachrichten werden als erneut zugestellt markiert und können ihre Position ändern."
+  ru: "Будет извлечено из очереди и удержано сообщений: до %{count}. Потребители не получат их, пока вы их не освободите. Освобождённые сообщения помечаются как повторно доставленные и могут сменить позицию."
+  zh-CN: "将从队列中取出并持有最多 %{count} 条消息。在您释放之前，消费者无法收到它们。释放的消息会被标记为重新投递，位置可能改变。"
+dead.confirm_ok:
+  en: "Open and hold"
+  de: "Öffnen und halten"
+  ru: "Открыть и удержать"
+  zh-CN: "打开并持有"
+dead.release:
+  en: "Release messages"
+  de: "Nachrichten freigeben"
+  ru: "Освободить сообщения"
+  zh-CN: "释放消息"
+dead.held:
+  en: "These messages are held for you. Sending one removes it from this queue once the broker has confirmed the copy."
+  de: "Diese Nachrichten werden für dich gehalten. Beim Senden wird eine Nachricht aus dieser Queue entfernt, sobald der Broker die Kopie bestätigt hat."
+  ru: "Эти сообщения удерживаются для вас. Отправленное сообщение удаляется из этой очереди, когда брокер подтвердит копию."
+  zh-CN: "这些消息正由您持有。发送后，代理确认副本时，消息才会从此队列中移除。"
+dead.select_all:
+  en: "Select all"
+  de: "Alle auswählen"
+  ru: "Выбрать все"
+  zh-CN: "全选"
+dead.selected:
+  en: "Selected: %{count} of %{total}"
+  de: "Ausgewählt: %{count} von %{total}"
+  ru: "Выбрано: %{count} из %{total}"
+  zh-CN: "已选：%{count} / %{total}"
+dead.resend:
+  en: "Send back"
+  de: "Zurücksenden"
+  ru: "Отправить обратно"
+  zh-CN: "发回"
+dead.resend_title:
+  en: "Send the selected messages back?"
+  de: "Ausgewählte Nachrichten zurücksenden?"
+  ru: "Отправить выбранные сообщения обратно?"
+  zh-CN: "发回所选消息？"
+dead.resend_description:
+  en: "Each message goes to the queue it came from and leaves this one. If the cause is not fixed, it can end up here again."
+  de: "Jede Nachricht geht in die Queue zurück, aus der sie kam, und verlässt diese. Ist die Ursache nicht behoben, kann sie wieder hier landen."
+  ru: "Каждое сообщение вернётся в очередь, из которой пришло, и покинет эту. Если причина не устранена, оно может снова оказаться здесь."
+  zh-CN: "每条消息会回到原来的队列并离开此队列。如果原因未解决，消息可能再次回到这里。"
+dead.resend_unknown:
+  en: "Stays here, origin unknown (use Edit and send): %{count}"
+  de: "Bleibt hier, Herkunft unbekannt („Bearbeiten und senden“ verwenden): %{count}"
+  ru: "Останется здесь, источник неизвестен (используйте «Изменить и отправить»): %{count}"
+  zh-CN: "来源未知，保留在此（请使用“编辑并发送”）：%{count}"
+dead.resend_ok:
+  en: "Send back"
+  de: "Zurücksenden"
+  ru: "Отправить обратно"
+  zh-CN: "发回"
+dead.sent:
+  en: "Messages sent: %{count}"
+  de: "Gesendete Nachrichten: %{count}"
+  ru: "Отправлено сообщений: %{count}"
+  zh-CN: "已发送消息：%{count}"
+dead.sent_partly:
+  en: "Messages sent: %{count} of %{total}. %{reason}"
+  de: "Gesendete Nachrichten: %{count} von %{total}. %{reason}"
+  ru: "Отправлено сообщений: %{count} из %{total}. %{reason}"
+  zh-CN: "已发送消息：%{count} / %{total}。%{reason}"
+dead.edit:
+  en: "Edit and send…"
+  de: "Bearbeiten und senden…"
+  ru: "Изменить и отправить…"
+  zh-CN: "编辑并发送…"
+dead.edit_title:
+  en: "Edit and send"
+  de: "Bearbeiten und senden"
+  ru: "Изменить и отправить"
+  zh-CN: "编辑并发送"
+dead.edit_info:
+  en: "Properties and headers are kept, except those the broker added. The message leaves this queue once the copy has arrived."
+  de: "Eigenschaften und Header bleiben erhalten, außer denen, die der Broker hinzugefügt hat. Die Nachricht verlässt diese Queue, sobald die Kopie angekommen ist."
+  ru: "Свойства и заголовки сохраняются, кроме добавленных брокером. Сообщение покинет эту очередь, когда копия будет доставлена."
+  zh-CN: "属性和消息头会保留，代理添加的除外。副本送达后，消息会离开此队列。"
+dead.to_queue:
+  en: "To the queue it came from"
+  de: "An die ursprüngliche Queue"
+  ru: "В исходную очередь"
+  zh-CN: "发到原队列"
+dead.to_exchange:
+  en: "To the exchange it was published to"
+  de: "An den ursprünglichen Exchange"
+  ru: "В исходный обменник"
+  zh-CN: "发到原交换机"
+dead.binary:
+  en: "The body is not text and is sent unchanged."
+  de: "Der Inhalt ist kein Text und wird unverändert gesendet."
+  ru: "Тело не является текстом и будет отправлено без изменений."
+  zh-CN: "消息体不是文本，将原样发送。"
+dead.send:
+  en: "Send"
+  de: "Senden"
+  ru: "Отправить"
+  zh-CN: "发送"
+dead.no_death:
+  en: "No dead letter history. This message was published here directly."
+  de: "Kein Dead-Letter-Verlauf. Diese Nachricht wurde direkt hierher gesendet."
+  ru: "Нет истории недоставки. Сообщение опубликовано сюда напрямую."
+  zh-CN: "没有死信记录。此消息是直接发布到这里的。"
+dead.from_queue:
+  en: "from %{name}"
+  de: "aus %{name}"
+  ru: "из %{name}"
+  zh-CN: "来自 %{name}"
+dead.times:
+  en: "Times: %{count}"
+  de: "Anzahl: %{count}"
+  ru: "Раз: %{count}"
+  zh-CN: "次数：%{count}"
+dead.ago:
+  en: "%{age} ago"
+  de: "vor %{age}"
+  ru: "%{age} назад"
+  zh-CN: "%{age}前"
+dead.reason.rejected:
+  en: "rejected by a consumer"
+  de: "von einem Consumer abgelehnt"
+  ru: "отклонено потребителем"
+  zh-CN: "被消费者拒绝"
+dead.reason.expired:
+  en: "expired"
+  de: "abgelaufen"
+  ru: "истёк срок"
+  zh-CN: "已过期"
+dead.reason.maxlen:
+  en: "queue was full"
+  de: "Queue war voll"
+  ru: "очередь переполнена"
+  zh-CN: "队列已满"
+dead.reason.delivery_limit:
+  en: "delivered too often"
+  de: "zu oft zugestellt"
+  ru: "превышен лимит доставок"
+  zh-CN: "投递次数过多"
+error.hold_lost:
+  en: "The broker took the messages back; they are in the queue again. Open them again to continue."
+  de: "Der Broker hat die Nachrichten zurückgenommen; sie sind wieder in der Queue. Öffne sie erneut, um fortzufahren."
+  ru: "Брокер забрал сообщения обратно, они снова в очереди. Откройте их ещё раз, чтобы продолжить."
+  zh-CN: "代理已收回这些消息，它们已重新入队。请重新打开以继续。"
+error.not_routed:
+  en: "No queue matches this exchange and routing key. The message was not sent and stays here."
+  de: "Keine Queue passt zu diesem Exchange und Routing Key. Die Nachricht wurde nicht gesendet und bleibt hier."
+  ru: "Нет очереди для этого обменника и ключа маршрутизации. Сообщение не отправлено и остаётся здесь."
+  zh-CN: "没有队列匹配此交换机和路由键。消息未发送，保留在此。"
+error.not_confirmed:
+  en: "The destination did not accept the message, for example because it is full. It stays here."
+  de: "Das Ziel hat die Nachricht nicht angenommen, zum Beispiel weil es voll ist. Sie bleibt hier."
+  ru: "Получатель не принял сообщение, например из-за переполнения. Оно остаётся здесь."
+  zh-CN: "目标未接受该消息（例如队列已满）。消息保留在此。"
+error.resent_not_removed:
+  en: "The message was sent, but it could not be removed from this queue. Sending it again would create a duplicate."
+  de: "Die Nachricht wurde gesendet, konnte aber nicht aus dieser Queue entfernt werden. Erneutes Senden würde ein Duplikat erzeugen."
+  ru: "Сообщение отправлено, но не удалено из этой очереди. Повторная отправка создаст дубликат."
+  zh-CN: "消息已发送，但未能从此队列中移除。再次发送会产生重复消息。"

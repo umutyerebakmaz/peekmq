@@ -159,6 +159,19 @@ cargo run -p peekmq
 - [ ] 4.7.9 Select part of a JSON body with the mouse and press Ctrl+C (Cmd+C): the selection is on the clipboard. Copy body gives the body as received, Copy all gives the message as JSON.
 - [ ] 4.7.10 Save body… and Save all as JSON… open the system's save dialog, write the file and say where it went; cancelling does nothing.
 
+### 4.7a Dead letters page
+
+Setup: `test.dlq` (quorum) and `test.src` (quorum, dead letter exchange empty, dead letter routing key `test.dlq`, message TTL 1000). Publish three messages to `test.src` and wait a second.
+
+- [ ] 4.7a.1 The page lists `test.dlq` with 3 messages and "Collects from: test.src". Queues that collect nothing are not listed.
+- [ ] 4.7a.2 Open messages asks first and says the messages are held. Cancel takes nothing.
+- [ ] 4.7a.3 Open: each message shows "expired", "from test.src", how often, how long ago, exchange and routing key. The status bar shows "Held messages: 3", and the queue shows 3 unacked.
+- [ ] 4.7a.4 Release messages: the queue shows 3 ready again. The same happens after choosing another queue, disconnecting, or closing PeekMQ while messages are held.
+- [ ] 4.7a.5 Edit and send with routing key `nowhere`: "No queue matches …", and the message stays.
+- [ ] 4.7a.6 Edit and send to `test.classic` with a changed body: it arrives there with its own headers and without `x-death`, and `test.dlq` has one message fewer.
+- [ ] 4.7a.7 Select one, Send back: a confirmation lists the target queue and the count. The message goes to `test.src` (and, because of the TTL, is back in `test.dlq` a second later).
+- [ ] 4.7a.8 A dead letter queue that is a stream only shows a note pointing to the Queues page.
+
 ### 4.8 Messages tab: stream peek and live watch
 
 - [ ] 4.8.1 On `test.stream` the tab shows the "Reading a stream changes nothing" note and the choices From first, Latest, From offset; there is no get warning.
