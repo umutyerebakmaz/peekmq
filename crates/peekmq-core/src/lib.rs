@@ -12,6 +12,7 @@ mod cluster;
 mod connections;
 mod detail;
 mod exchanges;
+pub mod export;
 mod features;
 mod history;
 mod messages;

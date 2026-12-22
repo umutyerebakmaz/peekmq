@@ -156,6 +156,8 @@ cargo run -p peekmq
 - [ ] 4.7.6 A large message (over 256 KiB) shows only its beginning with the "message is large" note.
 - [ ] 4.7.7 Get on an empty queue: "The queue has no ready messages."
 - [ ] 4.7.8 The queue's message count is unchanged after the get.
+- [ ] 4.7.9 Select part of a JSON body with the mouse and press Ctrl+C (Cmd+C): the selection is on the clipboard. Copy body gives the body as received, Copy all gives the message as JSON.
+- [ ] 4.7.10 Save body… and Save all as JSON… open the system's save dialog, write the file and say where it went; cancelling does nothing.
 
 ### 4.8 Messages tab: stream peek and live watch
 

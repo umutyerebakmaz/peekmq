@@ -2293,6 +2293,56 @@ definitions.exported:
   de: "Definitionen gespeichert in %{path}"
   ru: "Определения сохранены в %{path}"
   zh-CN: "定义已保存到 %{path}"
+view.copy_body:
+  en: "Copy body"
+  de: "Inhalt kopieren"
+  ru: "Копировать тело"
+  zh-CN: "复制正文"
+view.copy_body_tooltip:
+  en: "The body as received; binary bodies as Base64"
+  de: "Inhalt wie empfangen, Binärdaten als Base64"
+  ru: "Тело как получено, двоичные данные в Base64"
+  zh-CN: "按接收时的原样复制，二进制正文为 Base64"
+view.copy_json:
+  en: "Copy all"
+  de: "Alles kopieren"
+  ru: "Копировать всё"
+  zh-CN: "复制全部"
+view.copy_json_tooltip:
+  en: "Body, routing, properties and headers as JSON"
+  de: "Inhalt, Routing, Eigenschaften und Header als JSON"
+  ru: "Тело, маршрут, свойства и заголовки в JSON"
+  zh-CN: "以 JSON 复制正文、路由、属性和消息头"
+view.save_body:
+  en: "Save body…"
+  de: "Inhalt speichern…"
+  ru: "Сохранить тело…"
+  zh-CN: "保存正文…"
+view.save_body_tooltip:
+  en: "Write the body to a file, byte for byte"
+  de: "Inhalt unverändert in eine Datei schreiben"
+  ru: "Записать тело в файл без изменений"
+  zh-CN: "将正文原样写入文件"
+view.save_all:
+  en: "Save all as JSON…"
+  de: "Alle als JSON speichern…"
+  ru: "Сохранить все в JSON…"
+  zh-CN: "全部保存为 JSON…"
+view.shown:
+  en: "Messages shown: %{count}"
+  de: "Angezeigte Nachrichten: %{count}"
+  ru: "Показано сообщений: %{count}"
+  zh-CN: "显示的消息：%{count}"
+save.done:
+  en: "Saved to %{path}"
+  de: "Gespeichert in %{path}"
+  ru: "Сохранено в %{path}"
+  zh-CN: "已保存到 %{path}"
+save.failed:
+  en: "The file could not be written: %{reason}"
+  de: "Die Datei konnte nicht geschrieben werden: %{reason}"
+  ru: "Не удалось записать файл: %{reason}"
+  zh-CN: "无法写入文件：%{reason}"
 definitions.dialog_failed:
   en: "The file dialog could not open: %{reason}"
   de: "Der Dateidialog ließ sich nicht öffnen: %{reason}"
