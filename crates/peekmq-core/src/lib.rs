@@ -74,7 +74,7 @@ pub use replicas::{
 };
 pub use tap::{TAP_BACKLOG, Tap, TapBinding, start_tap, tap_bindings};
 
-use rabbitmq_http_client::api::Client;
+use rabbitmq_http_client::responses::Overview;
 
 /// Where and how to reach one RabbitMQ node's Management API.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -119,6 +119,12 @@ pub enum CoreError {
     /// The broker's own reason, or a transport error. Shown as is.
     #[error("{0}")]
     Http(String),
+    /// The broker accepted a request, or a connection, and never answered.
+    #[error("the broker did not answer in time")]
+    Timeout,
+    /// As [`CoreError::Timeout`], but for a change, which may have been made.
+    #[error("the broker did not answer in time; the change may still have been made")]
+    ActionTimeout,
     #[error("invalid input: {0}")]
     Input(#[from] QueueInputError),
     #[error("a queue named \"{}\" already exists in {}", .0.name, .0.vhost)]
@@ -223,16 +229,7 @@ pub async fn load_snapshot_with(
     profile: &ConnectionProfile,
     extras: SnapshotExtras,
 ) -> Result<Snapshot, CoreError> {
-    let endpoint = profile.api_endpoint()?;
-    let overview_client = Client::new(
-        endpoint.clone(),
-        profile.username.clone(),
-        profile.password.clone(),
-    );
-    let overview = overview_client
-        .overview()
-        .await
-        .map_err(|e| CoreError::Http(e.to_string()))?;
+    let overview: Overview = api::Api::new(profile)?.get("overview").await?;
 
     let queues = queues::fetch(profile).await?;
     let exchanges = exchanges::fetch(profile).await?;

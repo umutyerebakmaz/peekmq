@@ -6,6 +6,12 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Frozen broker:** a broker that stops answering no longer looks healthy.
+  The status bar says that there is no answer and how old the data on screen
+  is, and requests and AMQP connections give up instead of waiting forever.
+
 ## [0.1.1] - 2026-12-21
 
 ### Fixed

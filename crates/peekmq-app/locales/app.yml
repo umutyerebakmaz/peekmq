@@ -127,6 +127,16 @@ status.problem:
   de: "Verbindungsproblem: %{reason}"
   ru: "Проблема с подключением: %{reason}"
   zh-CN: "连接问题：%{reason}"
+status.no_answer:
+  en: No answer from the broker
+  de: Keine Antwort vom Broker
+  ru: Брокер не отвечает
+  zh-CN: 代理无响应
+status.data_age:
+  en: "Data from %{count} s ago"
+  de: "Daten von vor %{count} s"
+  ru: "Данные: %{count} с назад"
+  zh-CN: "%{count} 秒前的数据"
 status.queues:
   en: "Queues %{count}"
   de: "Queues %{count}"
@@ -939,6 +949,16 @@ error.task:
   de: "Hintergrundaufgabe fehlgeschlagen: %{reason}"
   ru: "фоновая задача завершилась с ошибкой: %{reason}"
   zh-CN: "后台任务失败：%{reason}"
+error.timeout:
+  en: The broker did not answer in time.
+  de: Der Broker hat nicht rechtzeitig geantwortet.
+  ru: Брокер не ответил вовремя.
+  zh-CN: 代理未及时响应。
+error.action_timeout:
+  en: The broker did not answer in time. The change may still have been made, so check before trying again.
+  de: Der Broker hat nicht rechtzeitig geantwortet. Die Änderung wurde möglicherweise trotzdem ausgeführt. Bitte vor einem neuen Versuch prüfen.
+  ru: Брокер не ответил вовремя. Изменение могло быть выполнено, проверьте это перед повторной попыткой.
+  zh-CN: 代理未及时响应。更改可能已经生效，请先检查再重试。
 error.empty_url:
   en: The address is empty.
   de: Die Adresse ist leer.

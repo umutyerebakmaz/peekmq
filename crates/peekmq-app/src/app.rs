@@ -18,7 +18,7 @@ mod publish_form;
 mod queue_actions;
 mod replicas;
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, IconName, Selectable as _, Sizable as _, TitleBar,
@@ -232,7 +232,8 @@ pub struct PeekMq {
     snapshot: Option<Snapshot>,
     histories: Histories,
     connected_at: Instant,
-    last_poll: Option<Instant>,
+    /// When the data on screen was read.
+    last_data: Option<Instant>,
     selected: Option<QueueKey>,
     detail: DetailState,
     detail_tab: DetailTab,
@@ -261,6 +262,8 @@ pub struct PeekMq {
     _poll: Option<Task<()>>,
     _detail_load: Option<Task<()>>,
     _form_events: Option<Subscription>,
+    /// Redraws the age of stale data every second.
+    _age_ticker: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -366,6 +369,20 @@ impl PeekMq {
             }
         });
 
+        let age_ticker = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                let ticked = this.update(cx, |this: &mut Self, cx| {
+                    if this.stale_age().is_some() {
+                        cx.notify();
+                    }
+                });
+                if ticked.is_err() {
+                    break; // the window is gone
+                }
+            }
+        });
+
         Self {
             url,
             username,
@@ -383,7 +400,7 @@ impl PeekMq {
             snapshot: None,
             histories: Histories::default(),
             connected_at: Instant::now(),
-            last_poll: None,
+            last_data: None,
             selected: None,
             detail: DetailState::Loading,
             detail_tab: DetailTab::Overview,
@@ -408,6 +425,7 @@ impl PeekMq {
             _poll: None,
             _detail_load: None,
             _form_events: None,
+            _age_ticker: age_ticker,
             _subscriptions: vec![
                 search_events,
                 table_events,
@@ -499,7 +517,7 @@ impl PeekMq {
         self.profile = None;
         self.snapshot = None;
         self.histories.clear();
-        self.last_poll = None;
+        self.last_data = None;
         self.selected = None;
         self._detail_load = None;
         self.messages = MessagesState::Idle;
@@ -588,9 +606,9 @@ impl PeekMq {
     }
 
     fn apply(&mut self, result: Result<Snapshot, CoreError>, cx: &mut Context<Self>) {
-        self.last_poll = Some(Instant::now());
         match result {
             Ok(snapshot) => {
+                self.last_data = Some(Instant::now());
                 let at = self.connected_at.elapsed().as_secs_f64();
                 self.histories.record(at, &snapshot.cluster);
                 let queues = snapshot.queues.clone();
@@ -626,6 +644,18 @@ impl PeekMq {
             Err(err) => self.link = Link::Failed(error_text(&err)),
         }
         cx.notify();
+    }
+
+    /// How old the data on screen is, once it is older than it should be:
+    /// the last poll failed, or the broker has not answered for a while.
+    fn stale_age(&self) -> Option<Duration> {
+        self.snapshot.as_ref()?;
+        let failed = matches!(self.link, Link::Failed(_));
+        stale_age(
+            self.last_data?.elapsed(),
+            self.settings.refresh.interval(),
+            failed,
+        )
     }
 
     fn set_refresh(&mut self, refresh: Refresh, cx: &mut Context<Self>) {
@@ -999,7 +1029,9 @@ impl PeekMq {
 
     fn render_status_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
+        let stale = self.stale_age();
         let (dot, text) = match (&self.link, &self.snapshot) {
+            (Link::Live, Some(_)) if stale.is_some() => (theme.warning, t!("status.no_answer")),
             (Link::Disconnected, _) => (theme.muted_foreground, t!("status.not_connected")),
             (Link::Connecting, _) => (theme.warning, t!("status.connecting")),
             (Link::Live, Some(s)) => (
@@ -1052,10 +1084,25 @@ impl PeekMq {
                     .child(div().size(px(7.)).rounded_full().bg(dot))
                     .child(text),
             )
+            .left(div().children(stale.map(|age| {
+                div()
+                    .text_color(theme.warning)
+                    .child(t!("status.data_age", count = age.as_secs()))
+            })))
             .left(div().children(counts))
             .right(div().children(versions))
             .right(div().child(refresh))
     }
+}
+
+/// How late an answer may be before the data on screen counts as stale.
+const STALE_GRACE: Duration = Duration::from_secs(5);
+
+/// See [`PeekMq::stale_age`]. With polling paused old data is what the user
+/// asked for, so only a failure makes it stale.
+fn stale_age(age: Duration, interval: Option<Duration>, failed: bool) -> Option<Duration> {
+    let late = interval.is_some_and(|interval| age > interval + STALE_GRACE);
+    (failed || late).then_some(age)
 }
 
 /// The full license text, shipped inside the binary.
@@ -1185,5 +1232,22 @@ impl Render for PeekMq {
             .child(self.render_tabs(cx))
             .child(div().flex_1().min_h_0().p_3().child(content))
             .child(self.render_status_bar(cx))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Not `super::*`: GPUI's glob export would shadow `#[test]`.
+    use super::stale_age;
+    use std::time::Duration;
+
+    #[test]
+    fn data_goes_stale_when_a_poll_is_late_or_failed() {
+        let s = Duration::from_secs;
+        assert_eq!(stale_age(s(6), Some(s(5)), false), None);
+        assert_eq!(stale_age(s(11), Some(s(5)), false), Some(s(11)));
+        assert_eq!(stale_age(s(3), Some(s(5)), true), Some(s(3)));
+        assert_eq!(stale_age(s(600), None, false), None, "paused on purpose");
+        assert_eq!(stale_age(s(600), None, true), Some(s(600)));
     }
 }

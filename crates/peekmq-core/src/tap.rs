@@ -17,12 +17,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use futures_lite::StreamExt;
 use lapin::options::{BasicConsumeOptions, QueueBindOptions, QueueDeclareOptions};
 use lapin::types::{AMQPValue, FieldArray, FieldTable, LongString, ShortString};
-use lapin::{Connection, ConnectionProperties, Consumer};
+use lapin::{Connection, Consumer};
 use serde::Deserialize;
 use serde_json::{Map, Value};
+use tokio::time::timeout;
 
-use crate::api::{Api, segment};
-use crate::peek::{amqp_error, format_value, to_message};
+use crate::api::{Api, CONNECT_TIMEOUT, segment};
+use crate::peek::{amqp_error, close, connect, format_value, to_message};
 use crate::{
     AmqpOptions, ConnectionProfile, CoreError, PeekedMessage, QueueKey, amqp_uri, set_vhost_tracing,
 };
@@ -108,10 +109,7 @@ impl Tap {
     }
 
     pub async fn stop(mut self) {
-        let _ = self
-            .connection
-            .close(200, ShortString::from("peekmq tap stopped"))
-            .await;
+        close(&self.connection, "peekmq tap stopped").await;
         if let Some(vhost) = self.restore_tracing.take() {
             let _ = set_vhost_tracing(&self.profile, &vhost, false).await;
         }
@@ -244,14 +242,18 @@ pub async fn start_tap(
         }
     };
 
-    let connection = match Connection::connect_uri(uri, ConnectionProperties::default()).await {
+    let connection = match connect(profile, uri).await {
         Ok(connection) => connection,
         Err(e) => {
             turn_back().await;
-            return Err(amqp_error(profile, &e));
+            return Err(e);
         }
     };
-    match open(&connection, &bindings, direct).await {
+    let opened = match timeout(CONNECT_TIMEOUT, open(&connection, &bindings, direct)).await {
+        Ok(result) => result.map_err(|e| amqp_error(profile, &e)),
+        Err(_) => Err(CoreError::Timeout),
+    };
+    match opened {
         Ok(consumer) => Ok(Tap {
             connection,
             consumer,
@@ -262,11 +264,9 @@ pub async fn start_tap(
             direct,
         }),
         Err(e) => {
-            let _ = connection
-                .close(200, ShortString::from("peekmq tap failed"))
-                .await;
+            close(&connection, "peekmq tap failed").await;
             turn_back().await;
-            Err(amqp_error(profile, &e))
+            Err(e)
         }
     }
 }
@@ -484,7 +484,7 @@ mod tests {
         };
 
         let uri = amqp_uri(&profile, "/", None).unwrap();
-        let conn = Connection::connect_uri(uri, ConnectionProperties::default())
+        let conn = Connection::connect_uri(uri, lapin::ConnectionProperties::default())
             .await
             .unwrap();
         let ch = conn.create_channel().await.unwrap();
