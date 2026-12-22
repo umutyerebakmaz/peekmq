@@ -6,6 +6,15 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Saved connections:** keep a connection once it has worked and open it
+  again with one click. Enter connects from any field. Passwords go to the system keychain (Windows
+  Credential Manager, macOS Keychain, Secret Service on Linux), never to a
+  file.
+- **Settings are remembered:** language, theme and refresh interval survive a
+  restart.
+
 ### Fixed
 
 - **Frozen broker:** a broker that stops answering no longer looks healthy.

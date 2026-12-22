@@ -50,7 +50,7 @@ are closed source and paid. PeekMQ aims to be the free, open alternative.
 - [x] Publish messages, bindings, move between queues
 - [x] Exchanges, connections and channels
 - [x] Admin: users, virtual hosts, permissions, limits, policies, feature flags
-- [ ] Saved connections, passwords in the OS keychain
+- [x] Saved connections, passwords in the OS keychain
 - [ ] A routing graph
 - [ ] Dead-letter queues: inspect, filter, republish with throttling
 - [ ] Multiple clusters side by side

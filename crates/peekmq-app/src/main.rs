@@ -11,6 +11,7 @@ mod i18n;
 mod metrics;
 mod queue_table;
 mod settings;
+mod store;
 
 use std::sync::OnceLock;
 

@@ -5,6 +5,7 @@ mod access_forms;
 mod binding_form;
 mod clients;
 mod close_connection;
+mod connect_form;
 mod detail_panel;
 mod exchanges;
 mod form;
@@ -42,6 +43,7 @@ use peekmq_core::{
 
 use access::AccessPage;
 use clients::{ChannelTable, ClientKind, ConnectionTable, Loaded};
+use connect_form::PendingSave;
 use exchanges::ExchangeDetailState;
 use message_view::MessageView;
 use replicas::ReplicasState;
@@ -51,7 +53,8 @@ use crate::exchange_table::ExchangeTable;
 use crate::i18n::Language;
 use crate::metrics::{self, Histories};
 use crate::queue_table::QueueTable;
-use crate::settings::{Appearance, Refresh, Settings};
+use crate::settings::{Appearance, Refresh};
+use crate::store::Store;
 use crate::{error_text, format, runtime};
 use rust_i18n::t;
 
@@ -79,9 +82,10 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("cmd-f", FocusSearch, Some("PeekMq")),
         KeyBinding::new("escape", CloseDetail, Some("PeekMq")),
     ]);
-    let settings = Settings::default();
-    settings.language.apply();
-    apply_appearance(settings.appearance, None, cx);
+    let store = Store::load();
+    store.settings.language().apply();
+    apply_appearance(store.settings.appearance, None, cx);
+    cx.set_global(store);
 }
 
 fn apply_appearance(appearance: Appearance, window: Option<&mut Window>, cx: &mut App) {
@@ -219,6 +223,14 @@ pub struct PeekMq {
     url: Entity<InputState>,
     username: Entity<InputState>,
     password: Entity<InputState>,
+    /// The label a saved connection gets.
+    connection_name: Entity<InputState>,
+    save_connection: bool,
+    save_password: bool,
+    pending_save: Option<PendingSave>,
+    /// What to do next, under the form (a password the keychain lost).
+    connect_note: Option<String>,
+    _password_load: Option<Task<()>>,
     search: Entity<InputState>,
     table: Entity<TableState<QueueTable>>,
     exchange_table: Entity<TableState<ExchangeTable>>,
@@ -226,7 +238,10 @@ pub struct PeekMq {
     channel_table: Entity<ChannelTable>,
     access: Entity<AccessPage>,
     page: Page,
-    settings: Settings,
+    /// Preferences and saved connections, written to disk on every change.
+    store: Store,
+    /// Why the last write failed; shown on the settings page.
+    store_error: Option<String>,
     link: Link,
     profile: Option<ConnectionProfile>,
     snapshot: Option<Snapshot>,
@@ -286,6 +301,8 @@ impl PeekMq {
                 .default_value(defaults.password)
                 .masked(true)
         });
+        let connection_name =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t!("connect.name_placeholder")));
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(t!("search.placeholder")));
         let table = cx.new(|cx| TableState::new(QueueTable::default(), window, cx));
         let exchange_table = cx.new(|cx| TableState::new(ExchangeTable::default(), window, cx));
@@ -302,6 +319,17 @@ impl PeekMq {
             InputState::new(window, cx)
                 .default_value("0")
                 .validate(|text, _| text.chars().all(|c| c.is_ascii_digit()))
+        });
+
+        // Enter in any field of the connect form connects.
+        let connect_events = [&url, &username, &password, &connection_name].map(|input| {
+            cx.subscribe_in(input, window, |this, _, event, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. })
+                    && !matches!(this.link, Link::Connecting)
+                {
+                    this.connect(window, cx);
+                }
+            })
         });
 
         let search_events = cx.subscribe(&search, |this, input, event, cx| {
@@ -387,6 +415,12 @@ impl PeekMq {
             url,
             username,
             password,
+            connection_name,
+            save_connection: false,
+            save_password: true,
+            pending_save: None,
+            connect_note: None,
+            _password_load: None,
             search,
             table,
             exchange_table,
@@ -394,7 +428,8 @@ impl PeekMq {
             channel_table,
             access,
             page: Page::Queues,
-            settings: Settings::default(),
+            store: cx.global::<Store>().clone(),
+            store_error: None,
             link: Link::Disconnected,
             profile: None,
             snapshot: None,
@@ -426,13 +461,16 @@ impl PeekMq {
             _detail_load: None,
             _form_events: None,
             _age_ticker: age_ticker,
-            _subscriptions: vec![
+            _subscriptions: [
                 search_events,
                 table_events,
                 exchange_events,
                 connection_events,
                 channel_events,
-            ],
+            ]
+            .into_iter()
+            .chain(connect_events)
+            .collect(),
         }
     }
 
@@ -488,32 +526,10 @@ impl PeekMq {
         }));
     }
 
-    fn form_profile(&self, cx: &App) -> ConnectionProfile {
-        ConnectionProfile {
-            url: self.url.read(cx).value().to_string(),
-            username: self.username.read(cx).value().to_string(),
-            password: self.password.read(cx).value().to_string(),
-        }
-    }
-
-    fn connect(&mut self, cx: &mut Context<Self>) {
-        self.profile = Some(self.form_profile(cx));
-        self.snapshot = None;
-        self.histories.clear();
-        self.connected_at = Instant::now();
-        self.link = Link::Connecting;
-        let profile = self.profile.clone();
-        self.access.update(cx, |access, cx| {
-            access.set_profile(profile, cx);
-            if self.page == Page::Admin {
-                access.load(cx);
-            }
-        });
-        self.start_polling(cx);
-    }
-
     fn disconnect(&mut self, cx: &mut Context<Self>) {
         self._poll = None;
+        self.pending_save = None;
+        self.connect_note = None;
         self.profile = None;
         self.snapshot = None;
         self.histories.clear();
@@ -569,7 +585,10 @@ impl PeekMq {
                 };
                 let Ok((next, page_extras)) = this.update(cx, |this, cx| {
                     this.apply(result, cx);
-                    (this.settings.refresh.interval(), this.snapshot_extras())
+                    (
+                        this.store.settings.refresh.interval(),
+                        this.snapshot_extras(),
+                    )
                 }) else {
                     break; // the window is gone
                 };
@@ -640,6 +659,7 @@ impl PeekMq {
                 self.apply_clients(snapshot.connections.clone(), snapshot.channels.clone(), cx);
                 self.snapshot = Some(snapshot);
                 self.link = Link::Live;
+                self.save_pending(cx);
             }
             Err(err) => self.link = Link::Failed(error_text(&err)),
         }
@@ -653,13 +673,18 @@ impl PeekMq {
         let failed = matches!(self.link, Link::Failed(_));
         stale_age(
             self.last_data?.elapsed(),
-            self.settings.refresh.interval(),
+            self.store.settings.refresh.interval(),
             failed,
         )
     }
 
+    fn save_store(&mut self) {
+        self.store_error = self.store.save().err().map(|e| e.to_string());
+    }
+
     fn set_refresh(&mut self, refresh: Refresh, cx: &mut Context<Self>) {
-        self.settings.refresh = refresh;
+        self.store.settings.refresh = refresh;
+        self.save_store();
         if self.profile.is_some() {
             self.start_polling(cx);
         }
@@ -667,7 +692,8 @@ impl PeekMq {
     }
 
     fn set_language(&mut self, language: Language, window: &mut Window, cx: &mut Context<Self>) {
-        self.settings.language = language;
+        self.store.settings.language = Some(language);
+        self.save_store();
         language.apply();
         // Inputs keep their placeholder text and the table its column titles.
         self.search.update(cx, |input, cx| {
@@ -678,6 +704,9 @@ impl PeekMq {
         });
         self.password.update(cx, |input, cx| {
             input.set_placeholder(t!("connect.password"), window, cx)
+        });
+        self.connection_name.update(cx, |input, cx| {
+            input.set_placeholder(t!("connect.name_placeholder"), window, cx)
         });
         self.table.update(cx, |table, cx| table.refresh(cx));
         self.exchange_table
@@ -696,7 +725,8 @@ impl PeekMq {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.settings.appearance = appearance;
+        self.store.settings.appearance = appearance;
+        self.save_store();
         apply_appearance(appearance, Some(window), cx);
         cx.notify();
     }
@@ -764,68 +794,6 @@ impl PeekMq {
             )
     }
 
-    fn render_connect_form(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let connecting = matches!(self.link, Link::Connecting);
-        let error = match &self.link {
-            Link::Failed(err) => Some(err.clone()),
-            _ => None,
-        };
-        h_flex().size_full().justify_center().child(
-            v_flex()
-                .w(px(420.))
-                .gap_3()
-                .p_6()
-                .rounded_lg()
-                .border_1()
-                .border_color(theme.border)
-                .bg(theme.secondary.opacity(0.4))
-                .child(
-                    div()
-                        .text_lg()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(t!("connect.title")),
-                )
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(theme.muted_foreground)
-                        .child(t!("connect.subtitle")),
-                )
-                .child(labeled(
-                    t!("connect.address"),
-                    Input::new(&self.url).aria_label(t!("connect.address")),
-                ))
-                .child(labeled(
-                    t!("connect.username"),
-                    Input::new(&self.username).aria_label(t!("connect.username")),
-                ))
-                .child(labeled(
-                    t!("connect.password"),
-                    Input::new(&self.password)
-                        .mask_toggle()
-                        .aria_label(t!("connect.password")),
-                ))
-                .children(error.map(|err| {
-                    div()
-                        .text_sm()
-                        .text_color(cx.theme().danger)
-                        .child(t!("connect.failed", reason = err))
-                }))
-                .child(
-                    Button::new("connect")
-                        .primary()
-                        .label(if connecting {
-                            t!("connect.connecting")
-                        } else {
-                            t!("connect.connect")
-                        })
-                        .loading(connecting)
-                        .on_click(cx.listener(|this, _, _, cx| this.connect(cx))),
-                ),
-        )
-    }
-
     fn render_queues(&self, cx: &mut Context<Self>) -> AnyElement {
         if self.snapshot.is_none() {
             return self.render_connect_form(cx).into_any_element();
@@ -864,14 +832,20 @@ impl PeekMq {
     }
 
     fn render_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let appearance = self.settings.appearance;
-        let refresh = self.settings.refresh;
-        let language = self.settings.language;
+        let appearance = self.store.settings.appearance;
+        let refresh = self.store.settings.refresh;
+        let language = self.store.settings.language();
         // Centred like the About page.
         page_card(
             560.,
             v_flex()
                 .gap_6()
+                .children(self.store_error.as_ref().map(|reason| {
+                    div()
+                        .text_sm()
+                        .text_color(cx.theme().danger)
+                        .child(t!("settings.not_saved", reason = reason))
+                }))
                 .child(section(
                     t!("settings.language"),
                     t!("settings.language_hint"),
@@ -1062,10 +1036,10 @@ impl PeekMq {
             )
         });
 
-        let refresh = match self.settings.refresh.interval() {
+        let refresh = match self.store.settings.refresh.interval() {
             Some(_) => t!(
                 "status.refresh_every",
-                interval = self.settings.refresh.label()
+                interval = self.store.settings.refresh.label()
             ),
             None => t!("status.refresh_paused"),
         };

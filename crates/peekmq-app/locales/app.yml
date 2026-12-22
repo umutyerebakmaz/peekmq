@@ -91,6 +91,66 @@ connect.connect:
   de: Verbinden
   ru: Подключиться
   zh-CN: 连接
+connect.saved:
+  en: "Saved connections"
+  de: "Gespeicherte Verbindungen"
+  ru: "Сохранённые подключения"
+  zh-CN: "已保存的连接"
+connect.save:
+  en: "Save this connection"
+  de: "Diese Verbindung speichern"
+  ru: "Сохранить это подключение"
+  zh-CN: "保存此连接"
+connect.save_password:
+  en: "Keep the password in the system keychain"
+  de: "Passwort im Schlüsselbund des Systems speichern"
+  ru: "Хранить пароль в системном хранилище паролей"
+  zh-CN: "将密码保存在系统钥匙串中"
+connect.name:
+  en: "Name"
+  de: "Name"
+  ru: "Название"
+  zh-CN: "名称"
+connect.name_placeholder:
+  en: "Optional, such as Production"
+  de: "Optional, z. B. Produktion"
+  ru: "Необязательно, например «Продакшен»"
+  zh-CN: "可选，例如“生产环境”"
+connect.password_missing:
+  en: "The keychain has no password for this connection. Enter it to connect."
+  de: "Im Schlüsselbund ist kein Passwort für diese Verbindung. Zum Verbinden bitte eingeben."
+  ru: "В хранилище нет пароля для этого подключения. Введите его, чтобы подключиться."
+  zh-CN: "钥匙串中没有此连接的密码。请输入密码以连接。"
+connect.keychain_unreadable:
+  en: "The keychain could not be read: %{reason}. Enter the password to connect."
+  de: "Der Schlüsselbund konnte nicht gelesen werden: %{reason}. Zum Verbinden bitte das Passwort eingeben."
+  ru: "Не удалось прочитать хранилище паролей: %{reason}. Введите пароль, чтобы подключиться."
+  zh-CN: "无法读取钥匙串：%{reason}。请输入密码以连接。"
+connect.keychain_failed:
+  en: "The connection is saved, but its password is not. The keychain answered: %{reason}"
+  de: "Die Verbindung ist gespeichert, das Passwort nicht. Meldung des Schlüsselbunds: %{reason}"
+  ru: "Подключение сохранено, но пароль нет. Ответ хранилища: %{reason}"
+  zh-CN: "连接已保存，但密码未保存。钥匙串返回：%{reason}"
+connect.forget_tooltip:
+  en: "Remove this saved connection"
+  de: "Diese gespeicherte Verbindung entfernen"
+  ru: "Удалить это сохранённое подключение"
+  zh-CN: "移除此已保存的连接"
+connect.forget_title:
+  en: "Remove \"%{name}\"?"
+  de: "„%{name}“ entfernen?"
+  ru: "Удалить «%{name}»?"
+  zh-CN: "移除“%{name}”？"
+connect.forget_description:
+  en: "The saved connection and its password in the keychain are removed from this computer. Nothing changes on the broker."
+  de: "Die gespeicherte Verbindung und ihr Passwort im Schlüsselbund werden von diesem Computer entfernt. Am Broker ändert sich nichts."
+  ru: "Сохранённое подключение и его пароль в хранилище будут удалены с этого компьютера. На брокере ничего не изменится."
+  zh-CN: "此计算机上保存的连接及其钥匙串密码将被移除。代理上不会有任何更改。"
+connect.forget_ok:
+  en: "Remove"
+  de: "Entfernen"
+  ru: "Удалить"
+  zh-CN: "移除"
 connect.connecting:
   en: Connecting
   de: Verbinde
@@ -173,6 +233,11 @@ status.refresh_paused:
   ru: Обновление приостановлено
   zh-CN: 已暂停刷新
 
+settings.not_saved:
+  en: "Settings could not be saved: %{reason}"
+  de: "Einstellungen konnten nicht gespeichert werden: %{reason}"
+  ru: "Не удалось сохранить настройки: %{reason}"
+  zh-CN: "无法保存设置：%{reason}"
 settings.language:
   en: Language
   de: Sprache
