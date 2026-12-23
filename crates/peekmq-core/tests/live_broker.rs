@@ -50,7 +50,7 @@ async fn loads_every_queue_detail_from_local_broker() {
             vhost: q.vhost.clone(),
             name: q.name.clone(),
         };
-        let detail = peekmq_core::load_queue_detail(&profile, &key)
+        let detail = peekmq_core::load_queue_detail(&profile, &key, 60)
             .await
             .unwrap_or_else(|e| panic!("{}: {e}", q.name));
         assert_eq!(detail.key, key);
@@ -89,7 +89,7 @@ async fn creates_purges_and_deletes_a_temporary_queue() {
     let again = create_queue(&profile, &queue).await;
     assert!(again.is_err(), "creating it twice is refused");
 
-    let detail = peekmq_core::load_queue_detail(&profile, &key)
+    let detail = peekmq_core::load_queue_detail(&profile, &key, 60)
         .await
         .expect("detail");
     assert_eq!(detail.kind, "quorum");
@@ -103,19 +103,19 @@ async fn creates_purges_and_deletes_a_temporary_queue() {
             break;
         }
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-        history = peekmq_core::load_queue_detail(&profile, &key)
+        history = peekmq_core::load_queue_detail(&profile, &key, 60)
             .await
             .expect("detail")
             .history;
     }
-    let steps = peekmq_core::QUEUE_HISTORY_SECS as usize / 5;
+    let steps = 60 / 5;
     assert!(history.lengths.len() >= steps, "{history:?}");
     assert!(history.rates.len() >= steps, "{history:?}");
 
     purge_queue(&profile, &key).await.expect("purge");
     delete_queue(&profile, &key).await.expect("delete");
     assert!(
-        peekmq_core::load_queue_detail(&profile, &key)
+        peekmq_core::load_queue_detail(&profile, &key, 60)
             .await
             .is_err()
     );
@@ -205,7 +205,7 @@ async fn publishes_reads_binds_and_moves_messages() {
         arguments: r#"{"x-test": 1}"#.into(),
     };
     add_binding(&profile, &binding).await.expect("bind");
-    let detail = load_queue_detail(&profile, &key).await.unwrap();
+    let detail = load_queue_detail(&profile, &key, 60).await.unwrap();
     let bound = detail
         .bindings
         .iter()
@@ -215,7 +215,7 @@ async fn publishes_reads_binds_and_moves_messages() {
     remove_binding(&profile, &key, &bound)
         .await
         .expect("unbind");
-    let detail = load_queue_detail(&profile, &key).await.unwrap();
+    let detail = load_queue_detail(&profile, &key, 60).await.unwrap();
     assert!(detail.bindings.iter().all(|b| b.source != "amq.topic"));
 
     // Move both messages (the requeued ones) to the target.
@@ -534,7 +534,7 @@ async fn reads_nodes_and_round_trips_definitions() {
         vhost: "/".into(),
         name,
     };
-    load_queue_detail(&profile, &key)
+    load_queue_detail(&profile, &key, 60)
         .await
         .expect("imported queue exists");
     delete_queue(&profile, &key).await.expect("cleanup");

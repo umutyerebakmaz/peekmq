@@ -65,6 +65,28 @@ impl<'a> Api<'a> {
         checked(response).await?.json().await.map_err(read_error)
     }
 
+    /// `GET`, with the time the broker answered at (its `Date` header, in
+    /// milliseconds since the Unix epoch).
+    pub(crate) async fn get_dated<T: DeserializeOwned>(
+        &self,
+        path: &str,
+    ) -> Result<(T, Option<u64>), CoreError> {
+        let response = self
+            .request(reqwest::Method::GET, path)
+            .send()
+            .await
+            .map_err(read_error)?;
+        let response = checked(response).await?;
+        let date = response
+            .headers()
+            .get(reqwest::header::DATE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| httpdate::parse_http_date(v).ok())
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64);
+        Ok((response.json().await.map_err(read_error)?, date))
+    }
+
     /// `GET`, with `None` on 404 (an endpoint older brokers do not have).
     pub(crate) async fn get_optional<T: DeserializeOwned>(
         &self,

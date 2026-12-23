@@ -95,15 +95,40 @@ struct ApiQueueDetail {
     messages: u64,
     messages_ready: u64,
     messages_unacknowledged: u64,
-    messages_ready_details: ApiRate,
-    messages_unacknowledged_details: ApiRate,
     message_bytes: u64,
     memory: u64,
     idle_since: Option<String>,
     leader: Option<String>,
     members: Option<Vec<String>>,
-    message_stats: ApiStats,
+    #[serde(flatten)]
+    stats: ApiQueueStats,
     consumer_details: Vec<ApiConsumer>,
+}
+
+/// The part of a queue that changes with every sample.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub(crate) struct ApiQueueStats {
+    messages_ready_details: ApiRate,
+    messages_unacknowledged_details: ApiRate,
+    message_stats: ApiStats,
+}
+
+impl ApiQueueStats {
+    pub(crate) fn history(&self) -> QueueHistory {
+        let lengths = queue_history::lengths(
+            &self.messages_ready_details.samples,
+            &self.messages_unacknowledged_details.samples,
+        );
+        let stats = &self.message_stats;
+        let rates = queue_history::rates(
+            &stats.publish_details.samples,
+            &stats.deliver_get_details.samples,
+            &stats.ack_details.samples,
+            &lengths,
+        );
+        QueueHistory { lengths, rates }
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -212,17 +237,8 @@ fn build(q: ApiQueueDetail, bindings: Vec<ApiBinding>) -> QueueDetail {
         ))
     });
 
-    let stats = &q.message_stats;
-    let lengths = queue_history::lengths(
-        &q.messages_ready_details.samples,
-        &q.messages_unacknowledged_details.samples,
-    );
-    let rates = queue_history::rates(
-        &stats.publish_details.samples,
-        &stats.deliver_get_details.samples,
-        &stats.ack_details.samples,
-        &lengths,
-    );
+    let history = q.stats.history();
+    let stats = q.stats.message_stats;
 
     QueueDetail {
         key: QueueKey {
@@ -241,11 +257,11 @@ fn build(q: ApiQueueDetail, bindings: Vec<ApiBinding>) -> QueueDetail {
         unacked: q.messages_unacknowledged,
         message_bytes: q.message_bytes,
         memory: q.memory,
-        publish_rate: q.message_stats.publish_details.rate,
-        deliver_rate: q.message_stats.deliver_get_details.rate,
-        ack_rate: q.message_stats.ack_details.rate,
-        redeliver_rate: q.message_stats.redeliver_details.rate,
-        history: QueueHistory { lengths, rates },
+        publish_rate: stats.publish_details.rate,
+        deliver_rate: stats.deliver_get_details.rate,
+        ack_rate: stats.ack_details.rate,
+        redeliver_rate: stats.redeliver_details.rate,
+        history,
         idle_since: q.idle_since,
         leader: q.leader,
         members: q.members.unwrap_or_default(),
@@ -254,15 +270,17 @@ fn build(q: ApiQueueDetail, bindings: Vec<ApiBinding>) -> QueueDetail {
     }
 }
 
-/// Reads one queue with its recent history, consumers and bindings.
+/// Reads one queue with its consumers, its bindings and the last
+/// `history_secs` seconds of its history.
 pub async fn load_queue_detail(
     profile: &ConnectionProfile,
     key: &QueueKey,
+    history_secs: u64,
 ) -> Result<QueueDetail, CoreError> {
     let api = Api::new(profile)?;
     let base = format!("queues/{}/{}", segment(&key.vhost), segment(&key.name));
     let bindings_path = format!("{base}/bindings");
-    let queue_path = format!("{base}?{}", queue_history::query());
+    let queue_path = format!("{base}?{}", queue_history::query(history_secs));
     let (queue, bindings) = futures_join(
         api.get::<ApiQueueDetail>(&queue_path),
         api.get::<Vec<ApiBinding>>(&bindings_path),

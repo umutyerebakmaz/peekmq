@@ -127,7 +127,7 @@ fn write_whole(path: &Path, text: &str) -> io::Result<()> {
 mod tests {
     use super::{SavedConnection, Store};
     use crate::i18n::Language;
-    use crate::settings::{Appearance, Refresh, Settings};
+    use crate::settings::{Appearance, ChartRange, Refresh, Settings};
     use std::path::PathBuf;
 
     /// A settings file in a directory of its own, removed afterwards.
@@ -165,6 +165,7 @@ mod tests {
             language: Some(Language::Chinese),
             appearance: Appearance::Light,
             refresh: Refresh::Paused,
+            chart_range: ChartRange::Minutes10,
         };
         store.remember(connection("https://mq.example.com", "prod"));
         store.save().unwrap();

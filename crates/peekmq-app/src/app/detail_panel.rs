@@ -12,7 +12,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{QueueDetail, QueueHealth};
 
-use super::queue_charts::queue_charts;
+use super::queue_charts::QueueCharts;
 use super::replicas::has_replicas;
 use super::{DetailState, DetailTab, PeekMq};
 use crate::format;
@@ -165,7 +165,7 @@ impl PeekMq {
             .children(tabs.into_iter().map(|(_, label)| Tab::new().label(label)));
 
         let content = match current {
-            DetailTab::Overview => overview(d, cx),
+            DetailTab::Overview => overview(d, &self.queue_charts, cx),
             DetailTab::Consumers => consumers(d, cx),
             DetailTab::Messages => self.render_messages_tab(cx),
             DetailTab::Bindings => bindings(d, cx),
@@ -259,7 +259,7 @@ pub(super) fn stat(label: &str, value: String, cx: &App) -> impl IntoElement {
         )
 }
 
-fn overview(d: &QueueDetail, cx: &App) -> AnyElement {
+fn overview(d: &QueueDetail, charts: &Entity<QueueCharts>, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let dot = match QueueHealth::from_state(&d.state) {
         QueueHealth::Ok => theme.success,
@@ -320,6 +320,12 @@ fn overview(d: &QueueDetail, cx: &App) -> AnyElement {
         ));
     }
 
+    // Live counts are fresher than the last refresh.
+    let (messages, ready, unacked) = match charts.read(cx).counts() {
+        Some(now) => (now.ready + now.unacked, now.ready, now.unacked),
+        None => (d.messages, d.ready, d.unacked),
+    };
+
     let as_rows = |pairs: &[(String, String)]| -> Vec<(String, AnyElement)> {
         pairs
             .iter()
@@ -333,9 +339,9 @@ fn overview(d: &QueueDetail, cx: &App) -> AnyElement {
             h_flex()
                 .gap_2()
                 .flex_wrap()
-                .child(stat(&t!("detail.messages"), format::count(d.messages), cx))
-                .child(stat(&t!("detail.ready"), format::count(d.ready), cx))
-                .child(stat(&t!("detail.unacked"), format::count(d.unacked), cx)),
+                .child(stat(&t!("detail.messages"), format::count(messages), cx))
+                .child(stat(&t!("detail.ready"), format::count(ready), cx))
+                .child(stat(&t!("detail.unacked"), format::count(unacked), cx)),
         )
         .child(
             h_flex()
@@ -353,7 +359,7 @@ fn overview(d: &QueueDetail, cx: &App) -> AnyElement {
                 ))
                 .child(stat(&t!("detail.ack_rate"), format::rate(d.ack_rate), cx)),
         )
-        .children(queue_charts(d, cx))
+        .child(charts.clone())
         .child(section_title(&t!("detail.section.details"), cx))
         .child(rows(details, cx))
         .when(!d.arguments.is_empty(), |this| {

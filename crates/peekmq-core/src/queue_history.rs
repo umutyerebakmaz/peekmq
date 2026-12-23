@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-/// Seconds of history read with a queue. The broker keeps ten minutes at
-/// [`STEP_SECS`] with its default retention policy.
-pub const QUEUE_HISTORY_SECS: u64 = 300;
+/// The longest history a queue can be read with, in seconds: the broker keeps
+/// ten minutes at [`STEP_SECS`] with its default retention policy.
+pub const MAX_QUEUE_HISTORY_SECS: u64 = 600;
 
 /// Seconds between two samples.
 const STEP_SECS: u64 = 5;
@@ -40,6 +40,18 @@ pub struct QueueHistory {
     pub rates: Vec<RateSample>,
 }
 
+impl QueueHistory {
+    /// Moves every sample in time, to another clock.
+    pub(crate) fn shift(&mut self, ms: i64) {
+        for s in &mut self.lengths {
+            s.at = s.at.saturating_add_signed(ms);
+        }
+        for s in &mut self.rates {
+            s.at = s.at.saturating_add_signed(ms);
+        }
+    }
+}
+
 /// One point of a series; for a rate it is the running total, not the rate.
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
 #[serde(default)]
@@ -49,11 +61,12 @@ pub(crate) struct ApiSample {
 }
 
 /// The query that makes the broker add its samples to a queue.
-pub(crate) fn query() -> String {
+pub(crate) fn query(secs: u64) -> String {
+    let secs = secs.min(MAX_QUEUE_HISTORY_SECS);
     // A rate needs the total before it, so one more step of those.
-    let rates = QUEUE_HISTORY_SECS + STEP_SECS;
+    let rates = secs + STEP_SECS;
     format!(
-        "lengths_age={QUEUE_HISTORY_SECS}&lengths_incr={STEP_SECS}\
+        "lengths_age={secs}&lengths_incr={STEP_SECS}\
          &msg_rates_age={rates}&msg_rates_incr={STEP_SECS}"
     )
 }

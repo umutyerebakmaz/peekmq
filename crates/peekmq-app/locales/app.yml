@@ -747,10 +747,30 @@ detail.section.effective_policy:
   ru: Действующая политика
   zh-CN: 生效策略
 detail.section.history:
-  en: "Last %{minutes} min"
-  de: "Letzte %{minutes} Min."
-  ru: "Последние %{minutes} мин"
-  zh-CN: "最近 %{minutes} 分钟"
+  en: History
+  de: Verlauf
+  ru: История
+  zh-CN: 历史
+chart.live:
+  en: Live
+  de: Live
+  ru: Сейчас
+  zh-CN: 实时
+chart.live_hint:
+  en: The last minute, as it happens. RabbitMQ measures rates, and counts of quorum queues and streams, every 5 seconds; classic queues are counted every second.
+  de: Die letzte Minute, laufend. RabbitMQ misst Raten sowie die Nachrichtenzahl von Quorum-Queues und Streams alle 5 Sekunden; klassische Queues werden jede Sekunde gezählt.
+  ru: Последняя минута в реальном времени. RabbitMQ измеряет скорости, а также число сообщений в quorum-очередях и потоках каждые 5 секунд; классические очереди считаются каждую секунду.
+  zh-CN: 最近一分钟，实时更新。RabbitMQ 每 5 秒测量一次速率以及仲裁队列和流的消息数；经典队列每秒计数一次。
+chart.minutes:
+  en: "%{count} min"
+  de: "%{count} Min."
+  ru: "%{count} мин"
+  zh-CN: "%{count} 分钟"
+chart.minutes_hint:
+  en: "The last %{count} min, redrawn at every refresh"
+  de: "Die letzten %{count} Min., bei jeder Aktualisierung neu"
+  ru: "Последние %{count} мин, перерисовка при каждом обновлении"
+  zh-CN: "最近 %{count} 分钟，每次刷新时重绘"
 chart.now:
   en: Now
   de: Jetzt
