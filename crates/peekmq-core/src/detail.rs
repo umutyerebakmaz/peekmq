@@ -5,6 +5,7 @@ use serde_json::{Map, Value};
 
 use crate::api::{Api, segment};
 use crate::features::{FeatureSource, QueueFeature, queue_features};
+use crate::queue_history::{self, ApiSample, QueueHistory};
 use crate::{ConnectionProfile, CoreError};
 
 /// Identifies one queue.
@@ -35,6 +36,8 @@ pub struct QueueDetail {
     pub deliver_rate: f64,
     pub ack_rate: f64,
     pub redeliver_rate: f64,
+    /// The last minutes, for the charts.
+    pub history: QueueHistory,
     pub idle_since: Option<String>,
     /// Quorum queues and streams: the leader and the replicas.
     pub leader: Option<String>,
@@ -92,6 +95,8 @@ struct ApiQueueDetail {
     messages: u64,
     messages_ready: u64,
     messages_unacknowledged: u64,
+    messages_ready_details: ApiRate,
+    messages_unacknowledged_details: ApiRate,
     message_bytes: u64,
     memory: u64,
     idle_since: Option<String>,
@@ -114,6 +119,7 @@ struct ApiStats {
 #[serde(default)]
 struct ApiRate {
     rate: f64,
+    samples: Vec<ApiSample>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -206,6 +212,18 @@ fn build(q: ApiQueueDetail, bindings: Vec<ApiBinding>) -> QueueDetail {
         ))
     });
 
+    let stats = &q.message_stats;
+    let lengths = queue_history::lengths(
+        &q.messages_ready_details.samples,
+        &q.messages_unacknowledged_details.samples,
+    );
+    let rates = queue_history::rates(
+        &stats.publish_details.samples,
+        &stats.deliver_get_details.samples,
+        &stats.ack_details.samples,
+        &lengths,
+    );
+
     QueueDetail {
         key: QueueKey {
             vhost: q.vhost,
@@ -227,6 +245,7 @@ fn build(q: ApiQueueDetail, bindings: Vec<ApiBinding>) -> QueueDetail {
         deliver_rate: q.message_stats.deliver_get_details.rate,
         ack_rate: q.message_stats.ack_details.rate,
         redeliver_rate: q.message_stats.redeliver_details.rate,
+        history: QueueHistory { lengths, rates },
         idle_since: q.idle_since,
         leader: q.leader,
         members: q.members.unwrap_or_default(),
@@ -235,7 +254,7 @@ fn build(q: ApiQueueDetail, bindings: Vec<ApiBinding>) -> QueueDetail {
     }
 }
 
-/// Reads one queue with its consumers and bindings.
+/// Reads one queue with its recent history, consumers and bindings.
 pub async fn load_queue_detail(
     profile: &ConnectionProfile,
     key: &QueueKey,
@@ -243,8 +262,9 @@ pub async fn load_queue_detail(
     let api = Api::new(profile)?;
     let base = format!("queues/{}/{}", segment(&key.vhost), segment(&key.name));
     let bindings_path = format!("{base}/bindings");
+    let queue_path = format!("{base}?{}", queue_history::query());
     let (queue, bindings) = futures_join(
-        api.get::<ApiQueueDetail>(&base),
+        api.get::<ApiQueueDetail>(&queue_path),
         api.get::<Vec<ApiBinding>>(&bindings_path),
     )
     .await;

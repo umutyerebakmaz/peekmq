@@ -20,6 +20,10 @@ All notable changes to PeekMQ are listed here. The format follows
   often. Send selected messages back, or edit one and send it anywhere. The
   messages are held while you look at them (PeekMQ asks first), and one only
   leaves the queue after the broker has confirmed its copy.
+- **Queue charts:** the detail panel of a queue draws its last five minutes:
+  ready and unacked messages, and publish, deliver and ack rates. The history
+  comes from the broker, so the charts are full as soon as a queue is
+  selected. Hover to read the values at a moment.
 - **Settings are remembered:** language, theme and refresh interval survive a
   restart.
 

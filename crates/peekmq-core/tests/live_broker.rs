@@ -95,6 +95,23 @@ async fn creates_purges_and_deletes_a_temporary_queue() {
     assert_eq!(detail.kind, "quorum");
     assert!(detail.features.iter().any(|f| f.label == "TTL"));
 
+    // The broker samples a queue every few seconds, and fills the time before
+    // its first sample with zeros.
+    let mut history = detail.history;
+    for _ in 0..20 {
+        if !history.lengths.is_empty() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        history = peekmq_core::load_queue_detail(&profile, &key)
+            .await
+            .expect("detail")
+            .history;
+    }
+    let steps = peekmq_core::QUEUE_HISTORY_SECS as usize / 5;
+    assert!(history.lengths.len() >= steps, "{history:?}");
+    assert!(history.rates.len() >= steps, "{history:?}");
+
     purge_queue(&profile, &key).await.expect("purge");
     delete_queue(&profile, &key).await.expect("delete");
     assert!(

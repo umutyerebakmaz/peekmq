@@ -12,6 +12,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{QueueDetail, QueueHealth};
 
+use super::queue_charts::queue_charts;
 use super::replicas::has_replicas;
 use super::{DetailState, DetailTab, PeekMq};
 use crate::format;
@@ -352,6 +353,7 @@ fn overview(d: &QueueDetail, cx: &App) -> AnyElement {
                 ))
                 .child(stat(&t!("detail.ack_rate"), format::rate(d.ack_rate), cx)),
         )
+        .children(queue_charts(d, cx))
         .child(section_title(&t!("detail.section.details"), cx))
         .child(rows(details, cx))
         .when(!d.arguments.is_empty(), |this| {

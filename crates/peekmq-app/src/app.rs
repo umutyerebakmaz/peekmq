@@ -18,6 +18,7 @@ mod new_queue;
 mod overview;
 mod publish_form;
 mod queue_actions;
+mod queue_charts;
 mod replicas;
 mod resend_form;
 mod save_file;

@@ -21,6 +21,7 @@ mod moving;
 mod overview;
 mod peek;
 mod policies;
+mod queue_history;
 mod queues;
 mod replicas;
 mod tap;
@@ -74,6 +75,7 @@ pub use policies::{
     PolicyInputError, PolicyKind, delete_policy, enable_feature_flag, load_cluster_settings,
     load_policies, save_policy, set_cluster_name,
 };
+pub use queue_history::{LengthSample, QUEUE_HISTORY_SECS, QueueHistory, RateSample};
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
 pub use replicas::{
     QueueReplicas, Replica, StreamConsumer, StreamInfo, StreamPublisher, load_replicas,
