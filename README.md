@@ -40,7 +40,7 @@ are closed source and paid. PeekMQ aims to be the free, open alternative.
 
 - [x] Connect to a node via the Management API, list queues (sortable)
 - [x] Live refresh with publish / deliver rates, per queue and cluster-wide
-- [x] Charts of the last five minutes for the selected queue: ready, unacked and rates
+- [x] Realtime charts of the selected queue (ready, unacked, rates), or its last 5 or 10 minutes
 - [x] Metric cards with a one-minute history
 - [x] Queues grouped by vhost, search (Ctrl+F), heat-tinted backlog columns
 - [x] Light and dark themes, adjustable refresh interval

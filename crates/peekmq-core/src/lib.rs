@@ -16,6 +16,7 @@ mod exchanges;
 pub mod export;
 mod features;
 mod history;
+mod live;
 mod messages;
 mod moving;
 mod overview;
@@ -59,6 +60,7 @@ pub use features::{
     QueueFeature, exchange_features, queue_features,
 };
 pub use history::MetricHistory;
+pub use live::{QueuePulse, watch_queue};
 pub use messages::{
     MAX_GET, MessageInputError, OutgoingMessage, PayloadEncoding, ReadMessage, TRUNCATE_BYTES,
     get_messages, publish_message,
@@ -75,7 +77,7 @@ pub use policies::{
     PolicyInputError, PolicyKind, delete_policy, enable_feature_flag, load_cluster_settings,
     load_policies, save_policy, set_cluster_name,
 };
-pub use queue_history::{LengthSample, QUEUE_HISTORY_SECS, QueueHistory, RateSample};
+pub use queue_history::{LengthSample, MAX_QUEUE_HISTORY_SECS, QueueHistory, RateSample};
 pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, heat};
 pub use replicas::{
     QueueReplicas, Replica, StreamConsumer, StreamInfo, StreamPublisher, load_replicas,

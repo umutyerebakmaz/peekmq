@@ -747,10 +747,30 @@ detail.section.effective_policy:
   ru: Действующая политика
   zh-CN: 生效策略
 detail.section.history:
-  en: "Last %{minutes} min"
-  de: "Letzte %{minutes} Min."
-  ru: "Последние %{minutes} мин"
-  zh-CN: "最近 %{minutes} 分钟"
+  en: History
+  de: Verlauf
+  ru: История
+  zh-CN: 历史
+chart.live:
+  en: Live
+  de: Live
+  ru: Сейчас
+  zh-CN: 实时
+chart.live_hint:
+  en: The last minute; RabbitMQ measures rates every 5 s
+  de: Die letzte Minute; RabbitMQ misst Raten alle 5 s
+  ru: Последняя минута; RabbitMQ измеряет скорости раз в 5 с
+  zh-CN: 最近一分钟；RabbitMQ 每 5 秒测量一次速率
+chart.minutes:
+  en: "%{count} min"
+  de: "%{count} Min."
+  ru: "%{count} мин"
+  zh-CN: "%{count} 分钟"
+chart.minutes_hint:
+  en: "The last %{count} min, redrawn at every refresh"
+  de: "Die letzten %{count} Min., bei jeder Aktualisierung neu"
+  ru: "Последние %{count} мин, перерисовка при каждом обновлении"
+  zh-CN: "最近 %{count} 分钟，每次刷新时重绘"
 chart.now:
   en: Now
   de: Jetzt

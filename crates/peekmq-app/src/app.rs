@@ -52,6 +52,7 @@ use connect_form::PendingSave;
 use dead_letters::DeadLettersPage;
 use exchanges::ExchangeDetailState;
 use message_view::MessageView;
+use queue_charts::QueueCharts;
 use replicas::ReplicasState;
 
 use crate::client_tables::ListTable;
@@ -59,7 +60,7 @@ use crate::exchange_table::ExchangeTable;
 use crate::i18n::Language;
 use crate::metrics::{self, Histories};
 use crate::queue_table::QueueTable;
-use crate::settings::{Appearance, Refresh};
+use crate::settings::{Appearance, ChartRange, Refresh};
 use crate::store::Store;
 use crate::{error_text, format, runtime};
 use rust_i18n::t;
@@ -262,6 +263,7 @@ pub struct PeekMq {
     selected: Option<QueueKey>,
     detail: DetailState,
     detail_tab: DetailTab,
+    queue_charts: Entity<QueueCharts>,
     replicas: ReplicasState,
     _replicas_load: Option<Task<()>>,
     selected_exchange: Option<ExchangeKey>,
@@ -422,6 +424,10 @@ impl PeekMq {
             }
         });
 
+        let store = cx.global::<Store>().clone();
+        let charts_app = cx.weak_entity();
+        let queue_charts = cx.new(|_| QueueCharts::new(charts_app, store.settings.chart_range));
+
         Self {
             url,
             username,
@@ -440,7 +446,7 @@ impl PeekMq {
             access,
             dead_letters,
             page: Page::Queues,
-            store: cx.global::<Store>().clone(),
+            store,
             store_error: None,
             link: Link::Disconnected,
             profile: None,
@@ -451,6 +457,7 @@ impl PeekMq {
             selected: None,
             detail: DetailState::Loading,
             detail_tab: DetailTab::Overview,
+            queue_charts,
             replicas: ReplicasState::Idle,
             _replicas_load: None,
             selected_exchange: None,
@@ -490,6 +497,9 @@ impl PeekMq {
         if self.selected.as_ref() == Some(&key) {
             return;
         }
+        let source = self.profile.clone().map(|p| (p, key.clone()));
+        self.queue_charts
+            .update(cx, |charts, _| charts.set_queue(source));
         self.selected = Some(key);
         self.detail = DetailState::Loading;
         self.replicas = ReplicasState::Idle;
@@ -502,6 +512,8 @@ impl PeekMq {
 
     fn close_detail(&mut self, cx: &mut Context<Self>) {
         self.selected = None;
+        self.queue_charts
+            .update(cx, |charts, _| charts.set_queue(None));
         self.messages = MessagesState::Idle;
         self._messages_load = None;
         self._detail_load = None;
@@ -515,17 +527,25 @@ impl PeekMq {
         let (Some(profile), Some(key)) = (self.profile.clone(), self.selected.clone()) else {
             return;
         };
+        let history_secs = self.store.settings.chart_range.secs();
         self._detail_load = Some(cx.spawn(async move |this, cx| {
             let request = key.clone();
-            let handle = runtime()
-                .spawn(async move { peekmq_core::load_queue_detail(&profile, &request).await });
+            let handle = runtime().spawn(async move {
+                peekmq_core::load_queue_detail(&profile, &request, history_secs).await
+            });
             let result = handle.await;
             let _ = this.update(cx, |this, cx| {
                 if this.selected.as_ref() != Some(&key) {
                     return; // the selection moved on while loading
                 }
                 this.detail = match result {
-                    Ok(Ok(detail)) => DetailState::Ready(Box::new(detail)),
+                    Ok(Ok(detail)) => {
+                        let history = detail.history.clone();
+                        let paused = this.store.settings.refresh.interval().is_none();
+                        this.queue_charts
+                            .update(cx, |charts, cx| charts.set_history(history, paused, cx));
+                        DetailState::Ready(Box::new(detail))
+                    }
                     // Keep showing the last good data on a transient error.
                     Ok(Err(err)) => match this.detail {
                         DetailState::Ready(_) => return,
@@ -547,6 +567,8 @@ impl PeekMq {
         self.histories.clear();
         self.last_data = None;
         self.selected = None;
+        self.queue_charts
+            .update(cx, |charts, _| charts.set_queue(None));
         self._detail_load = None;
         self.messages = MessagesState::Idle;
         self._messages_load = None;
@@ -708,6 +730,14 @@ impl PeekMq {
         if self.profile.is_some() {
             self.start_polling(cx);
         }
+        cx.notify();
+    }
+
+    /// Remembers the range and reads that much history at once.
+    fn set_chart_range(&mut self, range: ChartRange, cx: &mut Context<Self>) {
+        self.store.settings.chart_range = range;
+        self.save_store();
+        self.load_detail(cx);
         cx.notify();
     }
 

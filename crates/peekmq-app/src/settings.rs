@@ -87,12 +87,61 @@ impl Refresh {
     }
 }
 
+/// How far back the charts of a queue go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChartRange {
+    /// The last minute, moving with the clock.
+    Live,
+    Minutes5,
+    Minutes10,
+}
+
+impl ChartRange {
+    pub const ALL: [Self; 3] = [Self::Live, Self::Minutes5, Self::Minutes10];
+
+    /// Stable element id, independent of the language.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Live => "chart-live",
+            Self::Minutes5 => "chart-5",
+            Self::Minutes10 => "chart-10",
+        }
+    }
+
+    pub fn minutes(self) -> u64 {
+        match self {
+            Self::Live => 1,
+            Self::Minutes5 => 5,
+            Self::Minutes10 => 10,
+        }
+    }
+
+    pub fn secs(self) -> u64 {
+        self.minutes() * 60
+    }
+
+    pub fn label(self) -> String {
+        match self {
+            Self::Live => t!("chart.live").into(),
+            _ => t!("chart.minutes", count = self.minutes()).into(),
+        }
+    }
+
+    pub fn hint(self) -> String {
+        match self {
+            Self::Live => t!("chart.live_hint").into(),
+            _ => t!("chart.minutes_hint", count = self.minutes()).into(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
     /// `None` follows the system language.
     pub language: Option<Language>,
     pub appearance: Appearance,
     pub refresh: Refresh,
+    pub chart_range: ChartRange,
 }
 
 impl Default for Settings {
@@ -101,6 +150,7 @@ impl Default for Settings {
             language: None,
             appearance: Appearance::Dark,
             refresh: Refresh::Seconds5,
+            chart_range: ChartRange::Live,
         }
     }
 }
@@ -120,6 +170,7 @@ impl Settings {
             _ => default.appearance,
         };
         let refresh = root.get("refresh").and_then(Value::as_u64);
+        let chart_minutes = root.get("chart_minutes").and_then(Value::as_u64);
         Self {
             language: Language::ALL
                 .into_iter()
@@ -129,6 +180,10 @@ impl Settings {
                 .into_iter()
                 .find(|r| Some(r.seconds()) == refresh)
                 .unwrap_or(default.refresh),
+            chart_range: ChartRange::ALL
+                .into_iter()
+                .find(|r| Some(r.minutes()) == chart_minutes)
+                .unwrap_or(default.chart_range),
         }
     }
 
@@ -143,6 +198,7 @@ impl Settings {
         };
         root.insert("appearance".into(), json!(appearance));
         root.insert("refresh".into(), json!(self.refresh.seconds()));
+        root.insert("chart_minutes".into(), json!(self.chart_range.minutes()));
         root
     }
 }
