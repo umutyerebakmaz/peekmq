@@ -757,10 +757,10 @@ chart.live:
   ru: Сейчас
   zh-CN: 实时
 chart.live_hint:
-  en: The last minute, as it happens. RabbitMQ measures rates, and counts of quorum queues and streams, every 5 seconds; classic queues are counted every second.
-  de: Die letzte Minute, laufend. RabbitMQ misst Raten sowie die Nachrichtenzahl von Quorum-Queues und Streams alle 5 Sekunden; klassische Queues werden jede Sekunde gezählt.
-  ru: Последняя минута в реальном времени. RabbitMQ измеряет скорости, а также число сообщений в quorum-очередях и потоках каждые 5 секунд; классические очереди считаются каждую секунду.
-  zh-CN: 最近一分钟，实时更新。RabbitMQ 每 5 秒测量一次速率以及仲裁队列和流的消息数；经典队列每秒计数一次。
+  en: The last minute; RabbitMQ measures rates every 5 s
+  de: Die letzte Minute; RabbitMQ misst Raten alle 5 s
+  ru: Последняя минута; RabbitMQ измеряет скорости раз в 5 с
+  zh-CN: 最近一分钟；RabbitMQ 每 5 秒测量一次速率
 chart.minutes:
   en: "%{count} min"
   de: "%{count} Min."

@@ -125,7 +125,7 @@ cargo run -p peekmq
 - [ ] 4.3.2 Overview shows state, type, node (classic) or leader and members (quorum/stream), message bytes, memory, idle since, policy, features, ready/unacked and the rates.
 - [ ] 4.3.3 Arguments are listed with readable titles and units (e.g. "Message TTL 60000 ms"); with a policy applied, "Effective policy" lists its options.
 - [ ] 4.3.4 Delete the selected queue from the Management UI: the panel says "This queue no longer exists."
-- [ ] 4.3.5 Overview draws two charts of the last five minutes (ready / unacked, publish / deliver / ack), full right after selecting a queue. They move on with every refresh, and hovering shows the values and how long ago they were.
+- [ ] 4.3.5 Overview draws two charts (ready / unacked, publish / deliver / ack), full right after selecting a queue. Live slides without stopping; 5 min and 10 min move on with every refresh. Hovering shows the values and how long ago they were. The chosen range survives a restart; with refresh Paused, Live stands still.
 
 ### 4.4 Consumers tab
 

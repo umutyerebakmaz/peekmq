@@ -122,6 +122,54 @@ async fn creates_purges_and_deletes_a_temporary_queue() {
 }
 
 #[tokio::test]
+#[ignore = "needs a local RabbitMQ with the management plugin"]
+async fn watching_a_queue_counts_it_live_and_lets_it_expire() {
+    use lapin::options::QueueDeclareOptions;
+    use lapin::types::{AMQPValue, FieldTable};
+    use peekmq_core::{QueueKey, amqp_uri, watch_queue};
+    use std::time::{Duration, Instant};
+
+    let profile = ConnectionProfile::local_default();
+    let key = QueueKey {
+        vhost: "/".into(),
+        name: format!("peekmq-live-test-expiring-{}", std::process::id()),
+    };
+    let uri = amqp_uri(&profile, &key.vhost, None).unwrap();
+    let connection = lapin::Connection::connect_uri(uri, Default::default())
+        .await
+        .expect("connect");
+    let mut arguments = FieldTable::default();
+    arguments.insert("x-expires".into(), AMQPValue::LongInt(4_000));
+    let options = QueueDeclareOptions {
+        durable: true,
+        ..Default::default()
+    };
+    let channel = connection.create_channel().await.unwrap();
+    channel
+        .queue_declare(key.name.as_str().into(), options, arguments)
+        .await
+        .expect("declare");
+
+    // The queue is not used, only watched: it must be gone in time.
+    let started = Instant::now();
+    let mut last_count = Duration::ZERO;
+    let mut counts = 0;
+    let watching = watch_queue(&profile, &key, |pulse| {
+        if pulse.now.is_some() {
+            counts += 1;
+            last_count = started.elapsed();
+        }
+        true
+    });
+    let _ = tokio::time::timeout(Duration::from_secs(10), watching).await;
+    assert!(counts >= 3, "one count a second, got {counts}");
+    assert!(
+        last_count < Duration::from_secs(8),
+        "watching kept an expiring queue alive for {last_count:?}"
+    );
+}
+
+#[tokio::test]
 #[ignore = "needs a local RabbitMQ with the management and shovel plugins"]
 async fn publishes_reads_binds_and_moves_messages() {
     use peekmq_core::{
