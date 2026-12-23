@@ -746,6 +746,31 @@ detail.section.effective_policy:
   de: Wirksame Richtlinie
   ru: Действующая политика
   zh-CN: 生效策略
+detail.section.history:
+  en: "Last %{minutes} min"
+  de: "Letzte %{minutes} Min."
+  ru: "Последние %{minutes} мин"
+  zh-CN: "最近 %{minutes} 分钟"
+chart.now:
+  en: Now
+  de: Jetzt
+  ru: Сейчас
+  zh-CN: 现在
+chart.ago:
+  en: "%{time} ago"
+  de: "vor %{time}"
+  ru: "%{time} назад"
+  zh-CN: "%{time} 前"
+chart.queue_messages:
+  en: Messages in the queue
+  de: Nachrichten in der Queue
+  ru: Сообщения в очереди
+  zh-CN: 队列中的消息
+chart.queue_rates:
+  en: Messages per second
+  de: Nachrichten pro Sekunde
+  ru: Сообщений в секунду
+  zh-CN: 每秒消息数
 detail.no_consumers:
   en: No consumers. Messages wait in the queue until one subscribes.
   de: Keine Consumer. Nachrichten warten in der Queue, bis sich einer anmeldet.
