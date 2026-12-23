@@ -26,6 +26,9 @@ All notable changes to PeekMQ are listed here. The format follows
   history comes from the broker, so the charts are full as soon as a queue is
   selected. Hover to read the values at a moment. While live, the message
   counts of a classic queue are read every second.
+- **Metric cards:** the charts on the Queues and Overview pages move in real
+  time, are full right after connecting, use the whole width of the card and
+  zoom in on what changes.
 - **Settings are remembered:** language, theme and refresh interval survive a
   restart.
 

@@ -2,8 +2,6 @@
 //! connection once it has worked. Passwords only ever go to the system
 //! keychain.
 
-use std::time::Instant;
-
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
     button::{Button, ButtonVariant, ButtonVariants as _},
@@ -55,8 +53,9 @@ impl PeekMq {
         };
         self.profile = Some(profile.clone());
         self.snapshot = None;
-        self.histories.clear();
-        self.connected_at = Instant::now();
+        self.metric_cards.update(cx, |cards, cx| {
+            cards.set_profile(Some(profile.clone()), cx);
+        });
         self.link = Link::Connecting;
         self.dead_letters.update(cx, |page, cx| {
             page.set_profile(Some(profile.clone()), cx);

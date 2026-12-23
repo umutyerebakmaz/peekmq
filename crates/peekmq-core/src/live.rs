@@ -1,4 +1,4 @@
-//! Following one queue as closely as the broker allows.
+//! Following one queue, or the whole broker, as closely as it allows.
 //!
 //! RabbitMQ gathers its statistics every five seconds (its
 //! `collect_statistics_interval`), so rates and the counts of quorum queues
@@ -11,6 +11,7 @@
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::api::{Api, segment};
 use crate::detail::ApiQueueStats;
@@ -19,6 +20,9 @@ use crate::{ConnectionProfile, CoreError, QueueKey};
 
 /// Time between two readings.
 const EVERY: Duration = Duration::from_secs(1);
+/// Time between two readings of the whole broker, which all come from its
+/// five second samples.
+const CLUSTER_EVERY: Duration = Duration::from_secs(2);
 /// Pause after a failed reading.
 const RETRY: Duration = Duration::from_secs(5);
 /// History read each time: a minute, and enough before it to draw the line
@@ -43,7 +47,7 @@ struct ApiTotals {
     messages_unacknowledged: Option<u64>,
     /// Only in answers with statistics: a broker too old for the query
     /// ignores it, and its counts are the same five second old ones.
-    messages_details: Option<serde_json::Value>,
+    messages_details: Option<Value>,
 }
 
 impl ApiTotals {
@@ -107,6 +111,82 @@ pub async fn watch_queue(
     }
 }
 
+/// One reading of the whole broker. Every time in it is on this computer's
+/// clock.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClusterPulse {
+    pub at: u64,
+    pub history: QueueHistory,
+    /// The broker keeps no history of these, only the current number.
+    pub consumers: u64,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct ApiCluster {
+    // Loose values: a broker without queues or traffic may send `[]` here.
+    queue_totals: Value,
+    message_stats: Value,
+    object_totals: ApiObjects,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct ApiObjects {
+    consumers: u64,
+}
+
+impl ApiCluster {
+    fn history(self) -> QueueHistory {
+        // Put together, the two have the shape of one queue's statistics.
+        let mut stats = match self.queue_totals {
+            Value::Object(totals) => totals,
+            _ => Default::default(),
+        };
+        if self.message_stats.is_object() {
+            stats.insert("message_stats".into(), self.message_stats);
+        }
+        serde_json::from_value::<ApiQueueStats>(Value::Object(stats))
+            .unwrap_or_default()
+            .history()
+    }
+}
+
+/// Reads the broker's totals every two seconds and hands each reading to
+/// `on_pulse`, until that returns `false`. A failed reading is skipped and
+/// tried again.
+pub async fn watch_cluster(
+    profile: &ConnectionProfile,
+    mut on_pulse: impl FnMut(ClusterPulse) -> bool,
+) -> Result<(), CoreError> {
+    let api = Api::new(profile)?;
+    let path = format!(
+        "overview?columns=queue_totals,message_stats,object_totals&{}",
+        queue_history::query(LIVE_HISTORY_SECS)
+    );
+    let mut ahead: Option<i64> = None;
+    loop {
+        let started = Instant::now();
+        let Ok((cluster, date)) = api.get_dated::<ApiCluster>(&path).await else {
+            tokio::time::sleep(RETRY).await;
+            continue;
+        };
+        let at = unix_ms();
+        let consumers = cluster.object_totals.consumers;
+        let mut history = cluster.history();
+        history.shift(-*ahead.get_or_insert_with(|| clock_ahead(date, &history, at)));
+        let pulse = ClusterPulse {
+            at,
+            history,
+            consumers,
+        };
+        if !on_pulse(pulse) {
+            return Ok(());
+        }
+        tokio::time::sleep(CLUSTER_EVERY.saturating_sub(started.elapsed())).await;
+    }
+}
+
 /// The broker's clock minus ours. `date` is the answer's `Date` header, cut
 /// to whole seconds; without one the newest sample stands in for it.
 fn clock_ahead(date: Option<u64>, history: &QueueHistory, now: u64) -> i64 {
@@ -156,6 +236,32 @@ mod tests {
             "messages_details": {"rate": 0.0}
         }));
         assert_eq!(old.counts(5), None);
+    }
+
+    #[test]
+    fn totals_of_the_broker_read_like_a_queue() {
+        let samples = |a: u64, b: u64| {
+            json!({"rate": 0.0, "samples": [
+                {"sample": b, "timestamp": 10_000}, {"sample": a, "timestamp": 5_000}
+            ]})
+        };
+        let cluster: ApiCluster = serde_json::from_value(json!({
+            "queue_totals": {"messages_ready": 4, "messages_ready_details": samples(1, 4)},
+            "message_stats": {"publish": 60, "publish_details": samples(10, 60)},
+            "object_totals": {"consumers": 2}
+        }))
+        .unwrap();
+        assert_eq!(cluster.object_totals.consumers, 2);
+        let history = cluster.history();
+        assert_eq!(history.lengths[1].ready, 4);
+        assert_eq!(history.rates[0].publish, 10.0);
+    }
+
+    #[test]
+    fn a_broker_without_queues_has_no_history() {
+        let empty: ApiCluster =
+            serde_json::from_value(json!({"queue_totals": [], "message_stats": []})).unwrap();
+        assert_eq!(empty.history(), QueueHistory::default());
     }
 
     #[test]

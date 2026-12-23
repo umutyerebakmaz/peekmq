@@ -8,6 +8,7 @@ mod client_tables;
 mod exchange_table;
 mod format;
 mod i18n;
+mod live_plot;
 mod metrics;
 mod queue_table;
 mod settings;

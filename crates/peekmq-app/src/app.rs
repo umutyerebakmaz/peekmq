@@ -58,7 +58,7 @@ use replicas::ReplicasState;
 use crate::client_tables::ListTable;
 use crate::exchange_table::ExchangeTable;
 use crate::i18n::Language;
-use crate::metrics::{self, Histories};
+use crate::metrics::MetricCards;
 use crate::queue_table::QueueTable;
 use crate::settings::{Appearance, ChartRange, Refresh};
 use crate::store::Store;
@@ -256,8 +256,7 @@ pub struct PeekMq {
     link: Link,
     profile: Option<ConnectionProfile>,
     snapshot: Option<Snapshot>,
-    histories: Histories,
-    connected_at: Instant,
+    metric_cards: Entity<MetricCards>,
     /// When the data on screen was read.
     last_data: Option<Instant>,
     selected: Option<QueueKey>,
@@ -451,8 +450,7 @@ impl PeekMq {
             link: Link::Disconnected,
             profile: None,
             snapshot: None,
-            histories: Histories::default(),
-            connected_at: Instant::now(),
+            metric_cards: cx.new(|_| MetricCards::new()),
             last_data: None,
             selected: None,
             detail: DetailState::Loading,
@@ -564,7 +562,8 @@ impl PeekMq {
         self.connect_note = None;
         self.profile = None;
         self.snapshot = None;
-        self.histories.clear();
+        self.metric_cards
+            .update(cx, |cards, cx| cards.set_profile(None, cx));
         self.last_data = None;
         self.selected = None;
         self.queue_charts
@@ -667,8 +666,10 @@ impl PeekMq {
         match result {
             Ok(snapshot) => {
                 self.last_data = Some(Instant::now());
-                let at = self.connected_at.elapsed().as_secs_f64();
-                self.histories.record(at, &snapshot.cluster);
+                let cluster = snapshot.cluster.clone();
+                let paused = self.store.settings.refresh.interval().is_none();
+                self.metric_cards
+                    .update(cx, |cards, cx| cards.set_summary(cluster, paused, cx));
                 let queues = snapshot.queues.clone();
                 let selected = self.selected.clone();
                 let still_listed = self.table.update(cx, |table, cx| {
@@ -852,7 +853,7 @@ impl PeekMq {
         v_flex()
             .size_full()
             .gap_3()
-            .child(metrics::cards(&self.histories, cx))
+            .child(self.metric_cards.clone())
             .child(
                 h_flex().justify_end().child(
                     Button::new("new-queue")

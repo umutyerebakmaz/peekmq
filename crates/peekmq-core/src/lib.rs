@@ -15,7 +15,6 @@ mod detail;
 mod exchanges;
 pub mod export;
 mod features;
-mod history;
 mod live;
 mod messages;
 mod moving;
@@ -59,8 +58,7 @@ pub use features::{
     ALTERNATE_EXCHANGE, ArgumentUnit, ExchangeFeatureSource, FeatureDetail, FeatureSource,
     QueueFeature, exchange_features, queue_features,
 };
-pub use history::MetricHistory;
-pub use live::{QueuePulse, watch_queue};
+pub use live::{ClusterPulse, QueuePulse, watch_cluster, watch_queue};
 pub use messages::{
     MAX_GET, MessageInputError, OutgoingMessage, PayloadEncoding, ReadMessage, TRUNCATE_BYTES,
     get_messages, publish_message,

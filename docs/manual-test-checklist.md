@@ -105,7 +105,7 @@ cargo run -p peekmq
 - [ ] 4.1.2 Columns: Queue, Type, Features, State, Messages, Ready, Unacked, In/s, Out/s, Consumers. Every column sorts ascending/descending.
 - [ ] 4.1.3 Backlog columns are heat-tinted: a queue with many messages is more strongly coloured.
 - [ ] 4.1.4 Feature badges: Durable, Auto-delete, Exclusive, Policy: name (after step 9.3).
-- [ ] 4.1.5 Metric cards (Publish, Deliver, Ready, Unacked, Consumers) show values and a one-minute history with a peak.
+- [ ] 4.1.5 Metric cards (Publish, Deliver, Ready, Unacked, Consumers) show values, a peak and the last minute as a chart that slides without stopping, here and on the Overview page. All but Consumers are full right after connecting. With refresh Paused they stand still.
 - [ ] 4.1.6 Ctrl+F (Cmd+F on macOS) focuses the search. `test` filters to the test queues; `staging` matches by vhost; the status bar shows "Queues N of M". A search with no match shows "No queue matches the search."
 - [ ] 4.1.7 A broker with no queues (fresh container) shows "This broker has no queues."
 
