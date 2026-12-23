@@ -23,7 +23,7 @@ use rust_i18n::t;
 use super::PeekMq;
 use super::detail_panel::section_title;
 use super::save_file::start_folder;
-use crate::{error_text, format, metrics, runtime};
+use crate::{error_text, format, runtime};
 
 /// `3 d 4 h`, `5 h 12 min`, `12 min`.
 pub fn uptime(ms: u64) -> String {
@@ -245,7 +245,7 @@ impl PeekMq {
                         .pb_4()
                         .child(cluster_header(cluster, cx))
                         .child(section_title(&t!("overview.totals"), cx))
-                        .child(metrics::cards(&self.histories, cx))
+                        .child(self.metric_cards.clone())
                         .child(
                             row()
                                 .child(counts_card(cluster, exchanges, cx))
