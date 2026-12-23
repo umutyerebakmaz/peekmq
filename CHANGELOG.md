@@ -6,12 +6,14 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
 ### Added
 
 - **Saved connections:** keep a connection once it has worked and open it
-  again with one click. Enter connects from any field. Passwords go to the system keychain (Windows
-  Credential Manager, macOS Keychain, Secret Service on Linux), never to a
-  file.
+  again with one click. Enter connects from any field. Passwords go to the
+  system keychain (Windows Credential Manager, macOS Keychain, Secret Service
+  on Linux), never to a file.
 - **Copy and save messages:** select text in a body, copy the body or the
   whole message as JSON, save a body to a file, or save every message shown
   as one JSON file.
@@ -37,6 +39,10 @@ All notable changes to PeekMQ are listed here. The format follows
 - **Frozen broker:** a broker that stops answering no longer looks healthy.
   The status bar says that there is no answer and how old the data on screen
   is, and requests and AMQP connections give up instead of waiting forever.
+
+### Changed
+
+- Dependency updates: embed-resource, image, sys-locale and thiserror.
 
 ## [0.1.1] - 2026-12-21
 
@@ -98,6 +104,7 @@ a feature needs it).
 - Release archives for Windows (x86_64), macOS (Apple silicon and Intel) and
   Linux (x86_64), built by CI.
 
-[Unreleased]: https://github.com/umutyerebakmaz/peekmq/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/umutyerebakmaz/peekmq/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/umutyerebakmaz/peekmq/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/umutyerebakmaz/peekmq/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/umutyerebakmaz/peekmq/releases/tag/v0.1.0
