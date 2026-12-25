@@ -6,6 +6,8 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
 ### Added
 
 - **Switch servers:** the address in the title bar is now a menu with every
@@ -144,7 +146,8 @@ a feature needs it).
 - Release archives for Windows (x86_64), macOS (Apple silicon and Intel) and
   Linux (x86_64), built by CI.
 
-[Unreleased]: https://github.com/umutyerebakmaz/peekmq/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/umutyerebakmaz/peekmq/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/umutyerebakmaz/peekmq/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/umutyerebakmaz/peekmq/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/umutyerebakmaz/peekmq/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/umutyerebakmaz/peekmq/releases/tag/v0.1.0

@@ -5531,7 +5531,7 @@ dependencies = [
 
 [[package]]
 name = "peekmq"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "dirs 6.0.0",
  "embed-resource",
@@ -5547,7 +5547,7 @@ dependencies = [
 
 [[package]]
 name = "peekmq-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
  "futures-lite",
