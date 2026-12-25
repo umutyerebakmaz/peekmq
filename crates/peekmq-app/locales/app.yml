@@ -3684,3 +3684,50 @@ columns.show_all:
   de: "Alle anzeigen"
   ru: "Показать все"
   zh-CN: "全部显示"
+
+# Searching the messages on screen
+filter.placeholder:
+  en: "Search these messages"
+  de: "Diese Nachrichten durchsuchen"
+  ru: "Поиск в этих сообщениях"
+  zh-CN: "搜索这些消息"
+filter.all:
+  en: "Everything"
+  de: "Alles"
+  ru: "Везде"
+  zh-CN: "全部"
+filter.body:
+  en: "Body"
+  de: "Inhalt"
+  ru: "Тело"
+  zh-CN: "正文"
+filter.headers:
+  en: "Headers"
+  de: "Header"
+  ru: "Заголовки"
+  zh-CN: "消息头"
+filter.property:
+  en: "Property"
+  de: "Eigenschaft"
+  ru: "Свойство"
+  zh-CN: "属性"
+filter.found_in:
+  en: "Found in %{part}:"
+  de: "Gefunden in %{part}:"
+  ru: "Найдено, %{part}:"
+  zh-CN: "匹配于 %{part}："
+filter.found:
+  en: "Found: %{count} of %{total}"
+  de: "Gefunden: %{count} von %{total}"
+  ru: "Найдено: %{count} из %{total}"
+  zh-CN: "找到：%{count} / %{total}"
+filter.none:
+  en: "None of the messages read so far contains this text."
+  de: "Keine der bisher gelesenen Nachrichten enthält diesen Text."
+  ru: "Ни одно из прочитанных сообщений не содержит этот текст."
+  zh-CN: "已读取的消息中没有包含此文本的。"
+filter.save:
+  en: "Save found as JSON…"
+  de: "Gefundene als JSON speichern…"
+  ru: "Сохранить найденные в JSON…"
+  zh-CN: "将找到的保存为 JSON…"

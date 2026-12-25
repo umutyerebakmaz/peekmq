@@ -2,6 +2,7 @@
 //! "Get messages" through the Management API both end up as a
 //! [`MessageView`], shown by [`message_card`].
 
+use std::cell::OnceCell;
 use std::rc::Rc;
 
 use gpui_kit::component::{
@@ -20,6 +21,7 @@ use peekmq_core::export::{MessageExport, body_extension, body_text};
 use peekmq_core::{PayloadEncoding, PeekedMessage, ReadMessage, TRUNCATE_BYTES};
 use rust_i18n::t;
 
+use super::message_filter::{Hit, Part, Query, fold};
 use super::save_file::save_file;
 use crate::format;
 
@@ -41,6 +43,8 @@ pub struct MessageView {
     pub routing_key: String,
     pub properties: Vec<(String, String)>,
     pub headers: Vec<(String, String)>,
+    /// The body made ready for searching, once it is searched.
+    folded: OnceCell<Vec<String>>,
 }
 
 impl MessageView {
@@ -60,6 +64,7 @@ impl MessageView {
             routing_key: m.routing_key.clone(),
             properties: m.properties.clone(),
             headers: m.headers.clone(),
+            folded: OnceCell::new(),
         }
     }
 
@@ -75,7 +80,25 @@ impl MessageView {
             routing_key: m.routing_key,
             properties: m.properties,
             headers: m.headers,
+            folded: OnceCell::new(),
         }
+    }
+
+    /// The body as it is shown and, where that differs, as it was sent:
+    /// JSON is shown indented, and a large body only in part.
+    pub fn body_texts(&self) -> Vec<String> {
+        let sent = String::from_utf8_lossy(&self.raw);
+        if sent == self.body.text {
+            return vec![self.body.text.clone()];
+        }
+        vec![self.body.text.clone(), sent.into_owned()]
+    }
+
+    /// [`Self::body_texts`] in lower case, kept because a search looks at
+    /// every message again whenever the page is drawn.
+    pub fn folded_bodies(&self) -> &[String] {
+        self.folded
+            .get_or_init(|| self.body_texts().iter().map(|text| fold(text)).collect())
     }
 
     pub fn export(&self) -> MessageExport<'_> {
@@ -193,7 +216,40 @@ fn kind_label(kind: BodyKind) -> String {
     .to_string()
 }
 
-pub fn message_card(ix: usize, m: &Rc<MessageView>, cx: &App) -> impl IntoElement {
+/// Where a search found its text, with the match marked. The body scrolls
+/// and may hide the match, so it is repeated here.
+fn hit_line(hit: Hit, cx: &App) -> impl IntoElement {
+    let theme = cx.theme();
+    let part = match hit.part {
+        Part::Body => t!("filter.body"),
+        Part::Header => t!("get.header"),
+        Part::RoutingKey => t!("publish.routing_key"),
+        Part::Exchange => t!("get.exchange"),
+        Part::Property => t!("filter.property"),
+    };
+    let mark = HighlightStyle {
+        background_color: Some(theme.warning.opacity(0.35)),
+        font_weight: Some(FontWeight::SEMIBOLD),
+        ..Default::default()
+    };
+    h_flex()
+        .gap_2()
+        .items_start()
+        .text_xs()
+        .child(
+            div()
+                .flex_none()
+                .text_color(theme.muted_foreground)
+                .child(t!("filter.found_in", part = part)),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .child(StyledText::new(hit.excerpt).with_highlights([(hit.range, mark)])),
+        )
+}
+
+pub fn message_card(ix: usize, m: &Rc<MessageView>, query: &Query, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let exchange = if m.exchange.is_empty() {
         t!("common.default_exchange").to_string()
@@ -249,6 +305,7 @@ pub fn message_card(ix: usize, m: &Rc<MessageView>, cx: &App) -> impl IntoElemen
                         .child(format::bytes(m.size)),
                 ),
         )
+        .children(query.hits(m).into_iter().map(|hit| hit_line(hit, cx)))
         .child(
             div()
                 .id(("message-body", ix))

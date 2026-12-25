@@ -31,6 +31,7 @@ use rust_i18n::t;
 use tokio::sync::Mutex;
 
 use super::detail_panel::message;
+use super::message_filter::{MessageFilter, Query};
 use super::message_view::{MessageView, message_card};
 use super::overview::uptime;
 use super::resend_form::{ResendForm, Sent};
@@ -113,6 +114,8 @@ pub struct DeadLettersPage {
     count: Entity<InputState>,
     hold: HoldState,
     picked: BTreeSet<u64>,
+    /// Searches the held messages.
+    filter: Entity<MessageFilter>,
     sending: bool,
     _load: Option<Task<()>>,
     /// Takes the messages, then watches whether the broker wants them back.
@@ -127,6 +130,9 @@ impl DeadLettersPage {
                 .default_value("20")
                 .validate(|text, _| text.chars().all(|c| c.is_ascii_digit()))
         });
+        let filter = cx.new(|cx| MessageFilter::new(window, cx));
+        cx.observe(&filter, |this, _, cx| this.unpick_hidden(cx))
+            .detach();
         Self {
             profile: None,
             queues: None,
@@ -135,6 +141,7 @@ impl DeadLettersPage {
             count,
             hold: HoldState::Idle,
             picked: BTreeSet::new(),
+            filter,
             sending: false,
             _load: None,
             _hold: None,
@@ -149,6 +156,12 @@ impl DeadLettersPage {
         self.selected = None;
         self._load = None;
         self.release(cx);
+    }
+
+    /// Puts the field hints into the language chosen now.
+    pub fn relabel(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.filter
+            .update(cx, |filter, cx| filter.relabel(window, cx));
     }
 
     /// Messages held right now, for the status bar.
@@ -286,6 +299,18 @@ impl DeadLettersPage {
         self.picked.clear();
         if all && let HoldState::Held { messages, .. } = &self.hold {
             self.picked = messages.iter().map(|m| m.id).collect();
+        }
+        self.unpick_hidden(cx);
+    }
+
+    /// Only messages in sight can be picked: a send never includes one that
+    /// the search hides.
+    fn unpick_hidden(&mut self, cx: &mut Context<Self>) {
+        if let HoldState::Held { messages, .. } = &self.hold {
+            let query = self.filter.read(cx).query();
+            for m in messages.iter().filter(|m| !query.matches(&m.view)) {
+                self.picked.remove(&m.id);
+            }
         }
         cx.notify();
     }
@@ -529,69 +554,81 @@ impl DeadLettersPage {
                 )
             });
 
-        let body: AnyElement = match &self.hold {
-            HoldState::Idle => Alert::warning("dead-warning", t!("dead.warning").to_string())
-                .title(t!("dead.warning_title"))
-                .small()
-                .into_any_element(),
-            HoldState::Loading => message(&t!("detail.loading"), cx),
-            HoldState::Failed(error) => div()
-                .text_sm()
-                .text_color(theme.danger)
-                .child(error.clone())
-                .into_any_element(),
-            HoldState::Held { messages, .. } if messages.is_empty() => {
-                message(&t!("get.empty"), cx)
-            }
-            HoldState::Held { messages, .. } => {
-                let all = self.picked.len() == messages.len();
-                let toolbar = h_flex()
-                    .gap_3()
-                    .items_center()
-                    .child(
-                        Checkbox::new("dead-all")
-                            .label(t!("dead.select_all").to_string())
-                            .checked(all)
-                            .disabled(self.sending)
-                            .on_click(
-                                cx.listener(|this, all: &bool, _, cx| this.pick_all(*all, cx)),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_sm()
-                            .text_color(theme.muted_foreground)
-                            .child(t!(
-                                "dead.selected",
-                                count = self.picked.len(),
-                                total = messages.len()
-                            )),
-                    )
-                    .child(
-                        Button::new("dead-resend")
-                            .label(t!("dead.resend"))
-                            .small()
-                            .primary()
-                            .loading(self.sending)
-                            .disabled(self.picked.is_empty() || self.sending)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.confirm_resend(window, cx)),
-                            ),
-                    );
-                v_flex()
-                    .gap_3()
-                    .child(Alert::info("dead-held", t!("dead.held").to_string()).small())
-                    .child(toolbar)
-                    .children(
-                        messages
-                            .iter()
-                            .enumerate()
-                            .map(|(ix, m)| self.render_held(ix, m, cx)),
-                    )
-                    .into_any_element()
-            }
-        };
+        let body: AnyElement =
+            match &self.hold {
+                HoldState::Idle => Alert::warning("dead-warning", t!("dead.warning").to_string())
+                    .title(t!("dead.warning_title"))
+                    .small()
+                    .into_any_element(),
+                HoldState::Loading => message(&t!("detail.loading"), cx),
+                HoldState::Failed(error) => div()
+                    .text_sm()
+                    .text_color(theme.danger)
+                    .child(error.clone())
+                    .into_any_element(),
+                HoldState::Held { messages, .. } if messages.is_empty() => {
+                    message(&t!("get.empty"), cx)
+                }
+                HoldState::Held { messages, .. } => {
+                    let query = self.filter.read(cx).query().clone();
+                    let found: Vec<_> = messages
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, m)| query.matches(&m.view))
+                        .collect();
+                    let all = !found.is_empty() && self.picked.len() == found.len();
+                    let toolbar = h_flex()
+                        .gap_3()
+                        .items_center()
+                        .child(
+                            Checkbox::new("dead-all")
+                                .label(t!("dead.select_all").to_string())
+                                .checked(all)
+                                .disabled(self.sending)
+                                .on_click(
+                                    cx.listener(|this, all: &bool, _, cx| this.pick_all(*all, cx)),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .text_sm()
+                                .text_color(theme.muted_foreground)
+                                .child(t!(
+                                    "dead.selected",
+                                    count = self.picked.len(),
+                                    total = found.len()
+                                )),
+                        )
+                        .child(
+                            Button::new("dead-resend")
+                                .label(t!("dead.resend"))
+                                .small()
+                                .primary()
+                                .loading(self.sending)
+                                .disabled(self.picked.is_empty() || self.sending)
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.confirm_resend(window, cx)
+                                })),
+                        );
+                    v_flex()
+                        .gap_3()
+                        .child(Alert::info("dead-held", t!("dead.held").to_string()).small())
+                        .child(self.filter.clone())
+                        .when(!query.is_empty(), |this| {
+                            this.child(div().text_sm().text_color(theme.muted_foreground).child(
+                                t!("filter.found", count = found.len(), total = messages.len()),
+                            ))
+                        })
+                        .child(toolbar)
+                        .children(
+                            found
+                                .into_iter()
+                                .map(|(ix, m)| self.render_held(ix, m, &query, cx)),
+                        )
+                        .into_any_element()
+                }
+            };
 
         v_flex()
             .id("dead-messages")
@@ -605,7 +642,13 @@ impl DeadLettersPage {
     }
 
     /// One held message: why it is here, then the message itself.
-    fn render_held(&self, ix: usize, m: &Held, cx: &mut Context<Self>) -> AnyElement {
+    fn render_held(
+        &self,
+        ix: usize,
+        m: &Held,
+        query: &Query,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.theme();
         let id = m.id;
         let why = v_flex()
@@ -671,7 +714,7 @@ impl DeadLettersPage {
                             })),
                     ),
             )
-            .child(message_card(ix, &m.view, cx))
+            .child(message_card(ix, &m.view, query, cx))
             .into_any_element()
     }
 }
