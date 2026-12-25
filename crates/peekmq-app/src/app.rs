@@ -22,6 +22,7 @@ mod queue_charts;
 mod replicas;
 mod resend_form;
 mod save_file;
+mod split;
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -33,6 +34,7 @@ use gpui_kit::component::{
     h_flex,
     input::{Input, InputEvent, InputState},
     kbd::Kbd,
+    menu::{DropdownMenu as _, PopupMenuItem},
     status_bar::StatusBar,
     tab::{Tab, TabBar},
     table::{DataTable, TableEvent, TableState},
@@ -59,7 +61,7 @@ use crate::client_tables::ListTable;
 use crate::exchange_table::ExchangeTable;
 use crate::i18n::Language;
 use crate::metrics::MetricCards;
-use crate::queue_table::QueueTable;
+use crate::queue_table::{Col, QueueTable};
 use crate::settings::{Appearance, ChartRange, Refresh};
 use crate::store::Store;
 use crate::{error_text, format, runtime};
@@ -253,6 +255,10 @@ pub struct PeekMq {
     store: Store,
     /// Why the last write failed; shown on the settings page.
     store_error: Option<String>,
+    /// Waits for the panel's edge to rest before saving its width.
+    _panel_save: Option<Task<()>>,
+    /// The window's width at the last render.
+    viewport_width: f32,
     link: Link,
     profile: Option<ConnectionProfile>,
     snapshot: Option<Snapshot>,
@@ -378,6 +384,13 @@ impl PeekMq {
         });
 
         let table_events = cx.subscribe(&table, |this, table, event, cx| {
+            if let TableEvent::ColumnWidthsChanged(widths) = event {
+                table.update(cx, |table, cx| {
+                    table.delegate_mut().keep_widths(widths);
+                    table.refresh(cx);
+                    cx.notify();
+                });
+            }
             if let TableEvent::SelectRow(row) = event {
                 // Group rows are not queues: clicking one only toggles it.
                 if let Some(key) = table.read(cx).delegate().queue_key_at(*row) {
@@ -424,6 +437,12 @@ impl PeekMq {
         });
 
         let store = cx.global::<Store>().clone();
+        table.update(cx, |table, cx| {
+            table
+                .delegate_mut()
+                .set_hidden(&store.settings.hidden_columns);
+            table.refresh(cx);
+        });
         let charts_app = cx.weak_entity();
         let queue_charts = cx.new(|_| QueueCharts::new(charts_app, store.settings.chart_range));
 
@@ -447,6 +466,8 @@ impl PeekMq {
             page: Page::Queues,
             store,
             store_error: None,
+            _panel_save: None,
+            viewport_width: 0.,
             link: Link::Disconnected,
             profile: None,
             snapshot: None,
@@ -742,6 +763,29 @@ impl PeekMq {
         cx.notify();
     }
 
+    /// Shows or hides a column of the queue table; `None` shows them all.
+    fn toggle_column(&mut self, col: Option<Col>, cx: &mut Context<Self>) {
+        let hidden = &mut self.store.settings.hidden_columns;
+        match col {
+            None => hidden.clear(),
+            Some(col) => match hidden.iter().position(|key| key == col.key()) {
+                Some(ix) => {
+                    hidden.remove(ix);
+                }
+                None => hidden.push(col.key().into()),
+            },
+        }
+        self.table.update(cx, |table, cx| {
+            table
+                .delegate_mut()
+                .set_hidden(&self.store.settings.hidden_columns);
+            table.refresh(cx);
+            cx.notify();
+        });
+        self.save_store();
+        cx.notify();
+    }
+
     fn set_language(&mut self, language: Language, window: &mut Window, cx: &mut Context<Self>) {
         self.store.settings.language = Some(language);
         self.save_store();
@@ -850,36 +894,74 @@ impl PeekMq {
             return self.render_connect_form(cx).into_any_element();
         }
         let panel = self.render_detail_panel(cx);
+        // The table's border takes a pixel on each side.
+        let (room, tight) = match &panel {
+            Some(_) => (
+                self.page_width() - split::GAP - self.panel_width() - 2.,
+                true,
+            ),
+            None => (self.page_width() - 2., false),
+        };
+        self.table.update(cx, |table, cx| {
+            if table.delegate_mut().set_room(room, tight) {
+                table.refresh(cx);
+                cx.notify();
+            }
+        });
+        let list = DataTable::new(&self.table).stripe(false);
         v_flex()
             .size_full()
             .gap_3()
             .child(self.metric_cards.clone())
             .child(
-                h_flex().justify_end().child(
-                    Button::new("new-queue")
-                        .label(t!("queue.new"))
-                        .small()
-                        .primary()
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.open_new_queue(window, cx)),
-                        ),
-                ),
-            )
-            .child(
                 h_flex()
-                    .flex_1()
-                    .min_h_0()
-                    .gap_3()
+                    .justify_end()
+                    .gap_2()
+                    .child(self.render_columns_menu(cx))
                     .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .child(DataTable::new(&self.table).stripe(false)),
-                    )
-                    .children(panel),
+                        Button::new("new-queue")
+                            .label(t!("queue.new"))
+                            .small()
+                            .primary()
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.open_new_queue(window, cx)),
+                            ),
+                    ),
             )
+            .child(div().flex_1().min_h_0().child(self.split(list, panel, cx)))
             .into_any_element()
+    }
+
+    fn render_columns_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = cx.entity().downgrade();
+        Button::new("columns")
+            .label(t!("columns.menu"))
+            .small()
+            .outline()
+            .dropdown_menu(move |menu, _, cx| {
+                let Some(app) = view.upgrade() else {
+                    return menu;
+                };
+                let app = app.read(cx);
+                let table = app.table.read(cx).delegate();
+                let hidden = &app.store.settings.hidden_columns;
+                let item = |label: String, col: Option<Col>| {
+                    let view = view.clone();
+                    PopupMenuItem::new(label).on_click(move |_, _, cx| {
+                        let _ = view.update(cx, |this, cx| this.toggle_column(col, cx));
+                    })
+                };
+                let menu = Col::optional().fold(menu, |menu, col| {
+                    let label = match table.has_room_for(col) {
+                        true => col.title(),
+                        false => t!("columns.no_room", name = col.title()).into(),
+                    };
+                    let shown = !hidden.iter().any(|key| key == col.key());
+                    menu.item(item(label, Some(col)).checked(shown))
+                });
+                menu.separator()
+                    .item(item(t!("columns.show_all").into(), None).disabled(hidden.is_empty()))
+            })
     }
 
     fn render_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1215,7 +1297,8 @@ fn section(
 }
 
 impl Render for PeekMq {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.viewport_width = window.viewport_size().width.into();
         let content = match self.page {
             Page::Overview => self.render_overview(cx),
             Page::Queues => self.render_queues(cx),
@@ -1262,7 +1345,13 @@ impl Render for PeekMq {
             .text_color(cx.theme().foreground)
             .child(self.render_title_bar(cx))
             .child(self.render_tabs(cx))
-            .child(div().flex_1().min_h_0().p_3().child(content))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .p(px(split::PAGE_PADDING))
+                    .child(content),
+            )
             .child(self.render_status_bar(cx))
     }
 }

@@ -17,7 +17,7 @@ use peekmq_core::{
 use rust_i18n::t;
 
 use super::close_connection::CloseConnectionForm;
-use super::detail_panel::{PANEL_WIDTH, message, rows, section_title, stat, text};
+use super::detail_panel::{message, rows, section_title, stat, text};
 use super::{Page, PeekMq};
 use crate::client_tables::{ListTable, channel_modes, connection_label};
 use crate::{error_text, format, runtime};
@@ -219,12 +219,7 @@ impl PeekMq {
                 self.render_channel_panel(cx),
             ),
         };
-        h_flex()
-            .size_full()
-            .gap_3()
-            .child(div().flex_1().min_w_0().h_full().child(table))
-            .children(panel)
-            .into_any_element()
+        self.split(table, panel, cx).into_any_element()
     }
 
     fn panel(
@@ -276,7 +271,7 @@ impl PeekMq {
                 ),
             );
         v_flex()
-            .w(px(PANEL_WIDTH))
+            .w_full()
             .h_full()
             .flex_none()
             .rounded_lg()

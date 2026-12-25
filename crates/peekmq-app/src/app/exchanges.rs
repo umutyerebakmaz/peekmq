@@ -17,7 +17,7 @@ use peekmq_core::{
 };
 use rust_i18n::t;
 
-use super::detail_panel::{PANEL_WIDTH, message, rows, section_title, stat, text};
+use super::detail_panel::{message, rows, section_title, stat, text};
 use super::new_exchange::{ExchangeCreated, NewExchangeForm};
 use super::publish_form::{PublishForm, PublishTarget};
 use super::{Page, PeekMq};
@@ -271,20 +271,11 @@ impl PeekMq {
                         ),
                 ),
             )
-            .child(
-                h_flex()
-                    .flex_1()
-                    .min_h_0()
-                    .gap_3()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .child(DataTable::new(&self.exchange_table).stripe(false)),
-                    )
-                    .children(panel),
-            )
+            .child(div().flex_1().min_h_0().child(self.split(
+                DataTable::new(&self.exchange_table).stripe(false),
+                panel,
+                cx,
+            )))
             .into_any_element()
     }
 
@@ -374,7 +365,7 @@ impl PeekMq {
 
         Some(
             v_flex()
-                .w(px(PANEL_WIDTH))
+                .w_full()
                 .h_full()
                 .flex_none()
                 .rounded_lg()
