@@ -56,6 +56,7 @@ are closed source and paid. PeekMQ aims to be the free, open alternative.
 - [x] Routing map: exchanges, bindings, queues and where dead letters go
 - [x] Search in the messages on screen: body, headers, routing key
 - [ ] Dead-letter queues: republish with throttling
+- [x] Switch between servers from the title bar
 - [ ] Multiple clusters side by side
 - [ ] More brokers: Kafka, NATS, MQTT, Redis Streams
 

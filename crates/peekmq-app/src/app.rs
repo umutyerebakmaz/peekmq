@@ -24,6 +24,7 @@ mod replicas;
 mod resend_form;
 mod routing;
 mod save_file;
+mod servers;
 mod split;
 
 use std::rc::Rc;
@@ -257,6 +258,8 @@ pub struct PeekMq {
     /// What to do next, under the form (a password the keychain lost).
     connect_note: Option<String>,
     _password_load: Option<Task<()>>,
+    /// Servers reached since PeekMQ started, for the server menu.
+    opened: Vec<ConnectionProfile>,
     search: Entity<InputState>,
     table: Entity<TableState<QueueTable>>,
     exchange_table: Entity<TableState<ExchangeTable>>,
@@ -491,6 +494,7 @@ impl PeekMq {
             pending_save: None,
             connect_note: None,
             _password_load: None,
+            opened: Vec::new(),
             search,
             table,
             exchange_table,
@@ -618,6 +622,7 @@ impl PeekMq {
         self._poll = None;
         self.pending_save = None;
         self.connect_note = None;
+        self._password_load = None;
         self.profile = None;
         self.snapshot = None;
         self.metric_cards
@@ -778,6 +783,9 @@ impl PeekMq {
                 if self.page == Page::Routing {
                     self.routing.update(cx, |page, cx| page.load(cx));
                 }
+                if !matches!(self.link, Link::Live) {
+                    self.note_opened();
+                }
                 self.link = Link::Live;
                 self.save_pending(cx);
             }
@@ -892,11 +900,6 @@ impl PeekMq {
     // ------------------------------------------------------------ rendering
 
     fn render_title_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let address = self
-            .profile
-            .as_ref()
-            .map(|p| format!("{}@{}", p.username, p.display_address()));
         TitleBar::new().child(
             h_flex()
                 .w_full()
@@ -904,7 +907,9 @@ impl PeekMq {
                 .gap_3()
                 .justify_between()
                 .child(
+                    // Both sides are equally wide: the search box stays put.
                     h_flex()
+                        .flex_1()
                         .gap_2()
                         .child(app_icon(ICON_SMALL).size(px(18.)))
                         .child(
@@ -925,10 +930,11 @@ impl PeekMq {
                     ),
                 )
                 .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.muted_foreground)
-                        .child(address.unwrap_or_else(|| t!("status.not_connected").into())),
+                    h_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .justify_end()
+                        .child(self.render_server_menu(cx)),
                 ),
         )
     }

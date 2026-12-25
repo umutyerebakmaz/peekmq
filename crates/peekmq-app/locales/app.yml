@@ -304,6 +304,17 @@ settings.disconnect:
   ru: Отключиться
   zh-CN: 断开连接
 
+servers.tooltip:
+  en: Switch server
+  de: Server wechseln
+  ru: Сменить сервер
+  zh-CN: 切换服务器
+servers.new:
+  en: New connection…
+  de: Neue Verbindung…
+  ru: Новое подключение…
+  zh-CN: 新建连接…
+
 about.version:
   en: Version
   de: Version

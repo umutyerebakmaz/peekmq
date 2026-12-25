@@ -80,6 +80,18 @@ cargo run -p peekmq
 - [ ] 1.9 AMQP address `http://x`: a message says what is allowed and nothing connects.
 - [ ] 1.10 AMQP address `5999` (nothing listens there): the app connects; Peek on a stream says there is no AMQP connection to `amqp://localhost:5999`. Forward a port to 5672 (such as `socat TCP-LISTEN:5673,fork TCP:localhost:5672`) and set `5673`: Peek, Watch live and Dead letters work. A saved connection keeps the address.
 
+### 1.11 Switch servers
+
+Setup: a second broker (`docker run -d --name peekmq-rabbit-2 -p 15673:15672 -p 5673:5672 rabbitmq:4-management`), and one saved connection for each, with AMQP address `5673` for the second.
+
+- [ ] 1.11.1 The menu at the right of the title bar lists both, named ones first, and ticks the connected one.
+- [ ] 1.11.2 Choose the other one: it connects on the same page, and nothing of the first broker is left on screen. A password that is not in the keychain is asked for once, not again when switching back.
+- [ ] 1.11.3 With messages held on Dead letters, switch: they are ready again on the first broker.
+- [ ] 1.11.4 Stop the second broker and switch to it: the connect form shows the error; the menu leads back to the first.
+- [ ] 1.11.5 New connection… shows an empty form; Disconnect leaves the filled one. On Settings both lead to the form.
+- [ ] 1.11.6 A server connected without saving is in the menu until PeekMQ closes. Removing a saved connection takes it out.
+- [ ] 1.11.7 On Windows and macOS: the menu opens with one click, and dragging the title bar beside it still moves the window.
+
 ## 2. Sidebar and status bar
 
 - [ ] 2.1 The sidebar lists Overview, Queues, Exchanges, Connections, Channels, Admin, Settings, About, in that order; clicking each opens it.
@@ -327,5 +339,5 @@ These protect the product rule "never consume a message to show it".
 ## Clean up
 
 ```sh
-docker rm -f peekmq-rabbit
+docker rm -f peekmq-rabbit peekmq-rabbit-2
 ```

@@ -26,7 +26,35 @@ pub(super) struct PendingSave {
     window: AnyWindowHandle,
 }
 
+/// What the connect form is filled with.
+pub(super) struct FormValues {
+    pub name: String,
+    pub save: bool,
+    pub save_password: bool,
+    pub profile: ConnectionProfile,
+}
+
 impl PeekMq {
+    pub(super) fn fill_form(
+        &mut self,
+        values: FormValues,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.save_connection = values.save;
+        self.save_password = values.save_password;
+        self.connect_note = None;
+        for (input, value) in [
+            (&self.connection_name, values.name),
+            (&self.url, values.profile.url),
+            (&self.username, values.profile.username),
+            (&self.amqp, values.profile.amqp),
+            (&self.password, values.profile.password),
+        ] {
+            input.update(cx, |input, cx| input.set_value(value, window, cx));
+        }
+    }
+
     fn form_profile(&self, cx: &App) -> ConnectionProfile {
         ConnectionProfile {
             url: self.url.read(cx).value().to_string(),
@@ -141,19 +169,27 @@ impl PeekMq {
 
     /// Fills the form from a saved connection and connects when its password
     /// is in the keychain; otherwise asks for the password.
-    fn open_saved(&mut self, saved: SavedConnection, window: &mut Window, cx: &mut Context<Self>) {
-        self.save_connection = true;
-        self.save_password = saved.password_stored;
-        self.connect_note = None;
-        for (input, value) in [
-            (&self.connection_name, saved.name.clone()),
-            (&self.url, saved.address.clone()),
-            (&self.username, saved.username.clone()),
-            (&self.amqp, saved.amqp.clone()),
-            (&self.password, String::new()),
-        ] {
-            input.update(cx, |input, cx| input.set_value(value, window, cx));
-        }
+    pub(super) fn open_saved(
+        &mut self,
+        saved: SavedConnection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.fill_form(
+            FormValues {
+                name: saved.name.clone(),
+                save: true,
+                save_password: saved.password_stored,
+                profile: ConnectionProfile {
+                    url: saved.address.clone(),
+                    username: saved.username.clone(),
+                    password: String::new(),
+                    amqp: saved.amqp.clone(),
+                },
+            },
+            window,
+            cx,
+        );
         if !saved.password_stored {
             self.password
                 .update(cx, |input, cx| input.focus(window, cx));
@@ -209,6 +245,7 @@ impl PeekMq {
                 .on_ok(move |_, _, cx| {
                     let _ = view.update(cx, |this, cx| {
                         this.store.forget(&saved);
+                        this.forget_opened(Some(saved.clone()));
                         this.save_store();
                         if saved.password_stored {
                             cx.delete_credentials(&saved.keychain_key()).detach();
