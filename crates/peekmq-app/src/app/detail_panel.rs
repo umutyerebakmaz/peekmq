@@ -453,13 +453,23 @@ fn consumers(d: &QueueDetail, cx: &App) -> AnyElement {
 }
 
 fn bindings(d: &QueueDetail, cx: &mut Context<PeekMq>) -> AnyElement {
-    let add = h_flex().justify_end().child(
-        Button::new("add-binding")
-            .label(t!("binding_form.open"))
-            .small()
-            .primary()
-            .on_click(cx.listener(|this, _, window, cx| this.open_add_binding(window, cx))),
-    );
+    let add = h_flex()
+        .gap_2()
+        .justify_end()
+        .child(
+            Button::new("show-routing")
+                .label(t!("routing.show"))
+                .small()
+                .outline()
+                .on_click(cx.listener(|this, _, _, cx| this.show_routing(cx))),
+        )
+        .child(
+            Button::new("add-binding")
+                .label(t!("binding_form.open"))
+                .small()
+                .primary()
+                .on_click(cx.listener(|this, _, window, cx| this.open_add_binding(window, cx))),
+        );
     let theme = cx.theme().clone();
     v_flex()
         .gap_2()

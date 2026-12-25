@@ -3785,3 +3785,115 @@ purge.delayed_too:
   de: "Auch die verzögerten Nachrichten: %{count}."
   ru: "Отложенные сообщения тоже: %{count}."
   zh-CN: "延迟消息也会被删除：%{count} 条。"
+
+# Routing map
+page.routing:
+  en: "Routing"
+  de: "Routing"
+  ru: "Маршруты"
+  zh-CN: "路由"
+routing.vhost:
+  en: "Virtual host: %{name}"
+  de: "Virtueller Host: %{name}"
+  ru: "Виртуальный хост: %{name}"
+  zh-CN: "虚拟主机：%{name}"
+routing.binding:
+  en: "Binding"
+  de: "Binding"
+  ru: "Привязка"
+  zh-CN: "绑定"
+routing.dead_letters:
+  en: "Dead letters"
+  de: "Dead Letters"
+  ru: "Недоставленные"
+  zh-CN: "死信"
+routing.alternate:
+  en: "Alternate exchange"
+  de: "Alternativer Exchange"
+  ru: "Альтернативный обменник"
+  zh-CN: "备用交换机"
+routing.exchange:
+  en: "Exchange"
+  de: "Exchange"
+  ru: "Обменник"
+  zh-CN: "交换机"
+routing.queue:
+  en: "Queue"
+  de: "Queue"
+  ru: "Очередь"
+  zh-CN: "队列"
+routing.missing:
+  en: "does not exist"
+  de: "existiert nicht"
+  ru: "не существует"
+  zh-CN: "不存在"
+routing.missing_info:
+  en: "Something here sends messages to it, but it does not exist. The broker drops those messages."
+  de: "Hierhin werden Nachrichten geleitet, aber das Ziel existiert nicht. Der Broker verwirft diese Nachrichten."
+  ru: "Сюда направляются сообщения, но такого объекта нет. Брокер отбрасывает эти сообщения."
+  zh-CN: "有消息被发送到这里，但目标不存在。代理会丢弃这些消息。"
+routing.loose:
+  en: "Without bindings"
+  de: "Ohne Bindings"
+  ru: "Без привязок"
+  zh-CN: "没有绑定"
+routing.loose_queue:
+  en: "No exchange is bound to this queue. It only gets messages sent straight to it, through the default exchange."
+  de: "An diese Queue ist kein Exchange gebunden. Sie erhält nur Nachrichten, die über den Standard-Exchange direkt an sie gehen."
+  ru: "К этой очереди не привязан ни один обменник. Она получает только сообщения, отправленные ей напрямую через обменник по умолчанию."
+  zh-CN: "没有交换机绑定到此队列。它只接收通过默认交换机直接发送给它的消息。"
+routing.loose_exchange:
+  en: "Nothing is bound to this exchange. The broker drops what is published to it."
+  de: "An diesen Exchange ist nichts gebunden. Der Broker verwirft, was hier veröffentlicht wird."
+  ru: "К этому обменнику ничего не привязано. Брокер отбрасывает опубликованное в него."
+  zh-CN: "此交换机没有任何绑定。代理会丢弃发布到它的消息。"
+routing.incoming:
+  en: "Gets messages from"
+  de: "Erhält Nachrichten von"
+  ru: "Получает сообщения от"
+  zh-CN: "消息来源"
+routing.outgoing:
+  en: "Sends messages to"
+  de: "Leitet Nachrichten an"
+  ru: "Направляет сообщения в"
+  zh-CN: "消息去向"
+routing.open_queue:
+  en: "Open queue"
+  de: "Queue öffnen"
+  ru: "Открыть очередь"
+  zh-CN: "打开队列"
+routing.open_exchange:
+  en: "Open exchange"
+  de: "Exchange öffnen"
+  ru: "Открыть обменник"
+  zh-CN: "打开交换机"
+routing.only_path:
+  en: "Only this path"
+  de: "Nur dieser Weg"
+  ru: "Только этот путь"
+  zh-CN: "仅此路径"
+routing.show:
+  en: "Show on map"
+  de: "Auf der Karte zeigen"
+  ru: "Показать на карте"
+  zh-CN: "在图中显示"
+routing.empty:
+  en: "This virtual host has no queues and no exchanges of its own."
+  de: "Dieser virtuelle Host hat keine Queues und keine eigenen Exchanges."
+  ru: "В этом виртуальном хосте нет очередей и собственных обменников."
+  zh-CN: "此虚拟主机没有队列，也没有自己的交换机。"
+routing.nothing_found:
+  en: "No exchange or queue here has this in its name."
+  de: "Kein Exchange und keine Queue hier trägt das im Namen."
+  ru: "Нет обменника или очереди с таким именем."
+  zh-CN: "没有名称包含此内容的交换机或队列。"
+routing.zoom_in:
+  en: "Larger"
+  de: "Größer"
+  ru: "Крупнее"
+  zh-CN: "放大"
+routing.zoom_out:
+  en: "Smaller"
+  de: "Kleiner"
+  ru: "Мельче"
+  zh-CN: "缩小"

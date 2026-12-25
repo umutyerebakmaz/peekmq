@@ -11,6 +11,7 @@ mod i18n;
 mod live_plot;
 mod metrics;
 mod queue_table;
+mod routing_layout;
 mod settings;
 mod store;
 

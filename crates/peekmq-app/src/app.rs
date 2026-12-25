@@ -22,6 +22,7 @@ mod queue_actions;
 mod queue_charts;
 mod replicas;
 mod resend_form;
+mod routing;
 mod save_file;
 mod split;
 
@@ -45,8 +46,8 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{
-    ChannelDetail, ConnectionDetail, ConnectionProfile, CoreError, ExchangeKey, QueueDetail,
-    QueueKey, Snapshot, SnapshotExtras,
+    ChannelDetail, ConnectionDetail, ConnectionProfile, CoreError, DestinationKind, ExchangeKey,
+    NodeKind, QueueDetail, QueueKey, Snapshot, SnapshotExtras,
 };
 
 use access::AccessPage;
@@ -58,6 +59,7 @@ use message_filter::MessageFilter;
 use message_view::MessageView;
 use queue_charts::QueueCharts;
 use replicas::ReplicasState;
+use routing::{OpenNode, RoutingPage};
 
 use crate::client_tables::ListTable;
 use crate::exchange_table::ExchangeTable;
@@ -112,6 +114,7 @@ enum Page {
     Overview,
     Queues,
     Exchanges,
+    Routing,
     DeadLetters,
     Connections,
     Channels,
@@ -121,10 +124,11 @@ enum Page {
 }
 
 impl Page {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
         Self::Overview,
         Self::Queues,
         Self::Exchanges,
+        Self::Routing,
         Self::DeadLetters,
         Self::Connections,
         Self::Channels,
@@ -138,6 +142,7 @@ impl Page {
             Self::Overview => t!("page.overview"),
             Self::Queues => t!("page.queues"),
             Self::Exchanges => t!("page.exchanges"),
+            Self::Routing => t!("page.routing"),
             Self::DeadLetters => t!("page.dead_letters"),
             Self::Connections => t!("page.connections"),
             Self::Channels => t!("page.channels"),
@@ -152,7 +157,12 @@ impl Page {
     fn is_list(self) -> bool {
         matches!(
             self,
-            Self::Queues | Self::Exchanges | Self::Connections | Self::Channels | Self::Admin
+            Self::Queues
+                | Self::Exchanges
+                | Self::Routing
+                | Self::Connections
+                | Self::Channels
+                | Self::Admin
         )
     }
 }
@@ -254,6 +264,7 @@ pub struct PeekMq {
     channel_table: Entity<ChannelTable>,
     access: Entity<AccessPage>,
     dead_letters: Entity<DeadLettersPage>,
+    routing: Entity<RoutingPage>,
     page: Page,
     /// Preferences and saved connections, written to disk on every change.
     store: Store,
@@ -334,6 +345,16 @@ impl PeekMq {
         let connection_table = cx.new(|cx| TableState::new(ListTable::default(), window, cx));
         let channel_table = cx.new(|cx| TableState::new(ListTable::default(), window, cx));
         let access = cx.new(|cx| AccessPage::new(window, cx));
+        let routing = cx.new(|_| RoutingPage::new());
+        cx.subscribe(&routing, |this, _, node: &OpenNode, cx| {
+            let kind = match node.kind {
+                NodeKind::Queue => DestinationKind::Queue,
+                NodeKind::Exchange => DestinationKind::Exchange,
+            };
+            this.page = Page::Exchanges;
+            this.go_to(node.vhost.clone(), node.name.clone(), kind, cx);
+        })
+        .detach();
         let dead_letters = cx.new(|cx| DeadLettersPage::new(window, cx));
         let get_count = cx.new(|cx| {
             InputState::new(window, cx)
@@ -384,6 +405,8 @@ impl PeekMq {
                     table.refresh(cx);
                     cx.notify();
                 });
+                this.routing
+                    .update(cx, |page, cx| page.set_query(query.clone(), cx));
                 this.access
                     .update(cx, |access, cx| access.set_query(query, cx));
                 // Search filters the list on screen; elsewhere it shows queues.
@@ -475,6 +498,7 @@ impl PeekMq {
             channel_table,
             access,
             dead_letters,
+            routing,
             page: Page::Queues,
             store,
             store_error: None,
@@ -616,6 +640,8 @@ impl PeekMq {
             .update(cx, |access, cx| access.set_profile(None, cx));
         self.dead_letters
             .update(cx, |page, cx| page.set_profile(None, cx));
+        self.routing
+            .update(cx, |page, cx| page.set_profile(None, cx));
         self.connection_table.update(cx, |table, cx| {
             table.delegate_mut().clear();
             table.refresh(cx);
@@ -688,12 +714,26 @@ impl PeekMq {
         if page == Page::DeadLetters && self.page != Page::DeadLetters {
             self.dead_letters.update(cx, |page, cx| page.load(cx));
         }
+        if page == Page::Routing && self.page != Page::Routing {
+            self.routing.update(cx, |page, cx| page.load(cx));
+        }
         self.page = page;
         if refresh {
             // Read that page's list now instead of at the next tick.
             self.start_polling(cx);
         }
         cx.notify();
+    }
+
+    /// Shows the selected queue on the routing map.
+    fn show_routing(&mut self, cx: &mut Context<Self>) {
+        let Some(key) = self.selected.clone() else {
+            return;
+        };
+        self.set_page(Page::Routing, cx);
+        self.routing.update(cx, |page, cx| {
+            page.show(NodeKind::Queue, key.vhost, key.name, cx)
+        });
     }
 
     fn apply(&mut self, result: Result<Snapshot, CoreError>, cx: &mut Context<Self>) {
@@ -734,6 +774,9 @@ impl PeekMq {
                 self.snapshot = Some(snapshot);
                 if self.page == Page::DeadLetters {
                     self.dead_letters.update(cx, |page, cx| page.load(cx));
+                }
+                if self.page == Page::Routing {
+                    self.routing.update(cx, |page, cx| page.load(cx));
                 }
                 self.link = Link::Live;
                 self.save_pending(cx);
@@ -1328,9 +1371,10 @@ impl Render for PeekMq {
             Page::Exchanges => self.render_exchanges(cx),
             Page::Connections => self.render_client_page(ClientKind::Connection, cx),
             Page::Channels => self.render_client_page(ClientKind::Channel, cx),
-            Page::DeadLetters | Page::Admin if self.snapshot.is_none() => {
+            Page::Routing | Page::DeadLetters | Page::Admin if self.snapshot.is_none() => {
                 self.render_connect_form(cx).into_any_element()
             }
+            Page::Routing => self.routing.clone().into_any_element(),
             Page::DeadLetters => self.dead_letters.clone().into_any_element(),
             Page::Admin => self.access.clone().into_any_element(),
         };

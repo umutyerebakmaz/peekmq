@@ -25,6 +25,7 @@ mod policies;
 mod queue_history;
 mod queues;
 mod replicas;
+mod routing;
 mod tap;
 
 pub use access::{
@@ -82,6 +83,7 @@ pub use queues::{QueueHealth, QueueSummary, Totals, VhostGroup, group_by_vhost, 
 pub use replicas::{
     QueueReplicas, Replica, StreamConsumer, StreamInfo, StreamPublisher, load_replicas,
 };
+pub use routing::{NodeKind, Route, RouteKind, RouteNode, RoutingMap, load_routing};
 pub use tap::{TAP_BACKLOG, Tap, TapBinding, start_tap, tap_bindings};
 
 use rabbitmq_http_client::responses::Overview;

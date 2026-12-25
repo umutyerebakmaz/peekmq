@@ -8,6 +8,12 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ### Added
 
+- **Routing map:** a new page draws how messages travel in a virtual host:
+  exchanges, bindings with their routing keys, queues, dead letter exchanges
+  and alternate exchanges. Select one to light up everything on its way, or
+  show only that path. A dead letter exchange that does not exist is marked,
+  and queues and exchanges nothing leads to are listed below the map. Drag to
+  move around, zoom to fit, double click to open.
 - **Delayed messages:** quorum queues on RabbitMQ 4.3 and later can hold back
   messages until their time comes, neither ready nor unacknowledged. The queue
   table gets a Delayed column as soon as a queue has some, the detail panel

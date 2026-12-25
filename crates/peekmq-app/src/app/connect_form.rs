@@ -69,6 +69,9 @@ impl PeekMq {
         self.dead_letters.update(cx, |page, cx| {
             page.set_profile(Some(profile.clone()), cx);
         });
+        self.routing.update(cx, |page, cx| {
+            page.set_profile(Some(profile.clone()), cx);
+        });
         self.access.update(cx, |access, cx| {
             access.set_profile(Some(profile), cx);
             if self.page == Page::Admin {
