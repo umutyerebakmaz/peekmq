@@ -22,9 +22,11 @@ use peekmq_core::{
     AmqpOptions, BindingInfo, CoreError, MAX_GET, MAX_PEEK, PeekedMessage, QueueKey, StreamStart,
 };
 use rust_i18n::t;
+use std::rc::Rc;
 use std::time::Duration;
 
 use super::binding_form::BindingForm;
+use super::message_filter::Query;
 use super::message_view::{MessageView, file_name, message_card, messages_json};
 use super::move_form::MoveForm;
 use super::publish_form::{PublishForm, PublishTarget};
@@ -469,15 +471,17 @@ impl PeekMq {
         cx.notify();
     }
 
-    /// Saves every message on screen as one JSON array.
+    /// Saves the messages on screen, those a search found, as one JSON array.
     fn save_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (MessagesState::Ready(messages) | MessagesState::Live { messages, .. }) =
             &self.messages
         else {
             return;
         };
+        let query = self.message_filter.read(cx).query();
+        let found = messages.iter().filter(|m| query.matches(m));
+        let text = messages_json(found.map(|m| m.export().to_json()).collect());
         let name = self.selected.as_ref().map_or("messages", |key| &key.name);
-        let text = messages_json(messages.iter().map(|m| m.export().to_json()).collect());
         save_file(
             &file_name(name, "messages", "json"),
             text.into_bytes(),
@@ -560,9 +564,15 @@ impl PeekMq {
                         ),
                 )
                 .child(start);
-            let notice = Alert::info("peek-info", t!("peek.info").to_string())
-                .title(t!("peek.info_title"))
-                .small();
+            // One line once there is something to read, to leave room for it.
+            let notice = match &self.messages {
+                MessagesState::Ready(messages) if !messages.is_empty() => {
+                    Alert::info("peek-info", t!("peek.info_title").to_string()).small()
+                }
+                _ => Alert::info("peek-info", t!("peek.info").to_string())
+                    .title(t!("peek.info_title"))
+                    .small(),
+            };
             (controls.into_any_element(), notice)
         } else {
             let live = matches!(self.messages, MessagesState::Live { .. });
@@ -644,6 +654,15 @@ impl PeekMq {
             (controls.into_any_element(), notice)
         };
 
+        let query = self.message_filter.read(cx).query();
+        let (shown, found) = match &self.messages {
+            MessagesState::Ready(messages) | MessagesState::Live { messages, .. } => (
+                messages.len(),
+                messages.iter().filter(|m| query.matches(m)).count(),
+            ),
+            _ => (0, 0),
+        };
+
         let body: AnyElement = match &self.messages {
             MessagesState::Idle => muted(&t!("get.idle"), cx),
             MessagesState::Loading => muted(&t!("detail.loading"), cx),
@@ -662,42 +681,43 @@ impl PeekMq {
             MessagesState::Live { messages, .. } if messages.is_empty() => {
                 muted(&t!("tap.waiting"), cx)
             }
+            _ if shown > 0 && found == 0 => muted(&t!("filter.none"), cx),
             MessagesState::Live {
                 messages, received, ..
             } => {
                 let highlight = theme.success;
                 v_flex()
-                    .children(messages.iter().enumerate().map(|(pos, m)| {
+                    .children(found_in(messages, query).map(|(pos, m)| {
                         let seq = received - 1 - pos;
-                        arriving(message_card(seq, m, cx), seq, highlight)
+                        arriving(message_card(seq, m, query, cx), seq, highlight)
                     }))
                     .into_any_element()
             }
             MessagesState::Ready(messages) => v_flex()
                 .gap_2()
-                .children(
-                    messages
-                        .iter()
-                        .enumerate()
-                        .map(|(ix, m)| message_card(ix, m, cx)),
-                )
+                .children(found_in(messages, query).map(|(ix, m)| message_card(ix, m, query, cx)))
                 .into_any_element(),
         };
 
-        let shown = match &self.messages {
-            MessagesState::Ready(messages) | MessagesState::Live { messages, .. } => messages.len(),
-            _ => 0,
+        let (summary, save_label) = if query.is_empty() {
+            (t!("view.shown", count = shown), t!("view.save_all"))
+        } else {
+            (
+                t!("filter.found", count = found, total = shown),
+                t!("filter.save"),
+            )
         };
         let save_all = (shown > 0).then(|| {
             h_flex()
                 .items_center()
                 .justify_between()
-                .child(muted(&t!("view.shown", count = shown), cx))
+                .child(muted(&summary, cx))
                 .child(
                     Button::new("save-all")
-                        .label(t!("view.save_all"))
+                        .label(save_label)
                         .xsmall()
                         .outline()
+                        .disabled(found == 0)
                         .on_click(cx.listener(|this, _, window, cx| this.save_all(window, cx))),
                 )
         });
@@ -706,10 +726,22 @@ impl PeekMq {
             .gap_3()
             .child(controls)
             .child(notice)
+            .children((shown > 0).then(|| self.message_filter.clone()))
             .children(save_all)
             .child(body)
             .into_any_element()
     }
+}
+
+/// The messages a search found, with their place among all of them.
+fn found_in<'a>(
+    messages: &'a [Rc<MessageView>],
+    query: &'a Query,
+) -> impl Iterator<Item = (usize, &'a Rc<MessageView>)> {
+    messages
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| query.matches(m))
 }
 
 fn muted(text: &str, cx: &App) -> AnyElement {

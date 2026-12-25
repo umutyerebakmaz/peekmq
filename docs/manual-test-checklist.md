@@ -162,6 +162,9 @@ cargo run -p peekmq
 - [ ] 4.7.8 The queue's message count is unchanged after the get.
 - [ ] 4.7.9 Select part of a JSON body with the mouse and press Ctrl+C (Cmd+C): the selection is on the clipboard. Copy body gives the body as received, Copy all gives the message as JSON.
 - [ ] 4.7.10 Save body… and Save all as JSON… open the system's save dialog, write the file and say where it went; cancelling does nothing.
+- [ ] 4.7.11 With messages on screen, type part of a body, a header value and a routing key in "Search these messages": only matching messages stay, each with a "Found in" line that marks the match. Body, Headers and Routing key limit the search. Capitals do not matter.
+- [ ] 4.7.12 A text that is nowhere says so; clearing the field brings every message back. While Watch live runs, new messages that do not match stay hidden and the "of" count grows.
+- [ ] 4.7.13 With a search active, "Save found as JSON…" writes only the messages found. On Dead letters, Select all picks only those, and a picked message that the search hides is no longer picked.
 
 ### 4.7a Dead letters page
 

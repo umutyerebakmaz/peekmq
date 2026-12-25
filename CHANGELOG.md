@@ -8,6 +8,10 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ### Added
 
+- **Search in messages:** the messages a queue, a stream, Watch live or Dead
+  letters shows can be searched: everywhere, or only in the body, headers or
+  routing key. Each match is shown with the text around it, and what was found
+  can be saved on its own. Nothing is read from the broker for it.
 - **Queue table:** choose which columns to show. Beside an open detail panel
   the table makes room by itself, so the counts and rates stay on screen, and
   the name column takes the space that is left. Hover a name that is cut off

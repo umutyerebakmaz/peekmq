@@ -54,7 +54,8 @@ are closed source and paid. PeekMQ aims to be the free, open alternative.
 - [x] Saved connections, passwords in the OS keychain
 - [x] Dead-letter queues: why each message is there, send back, edit and send
 - [ ] A routing graph
-- [ ] Dead-letter queues: filter, republish with throttling
+- [x] Search in the messages on screen: body, headers, routing key
+- [ ] Dead-letter queues: republish with throttling
 - [ ] Multiple clusters side by side
 - [ ] More brokers: Kafka, NATS, MQTT, Redis Streams
 

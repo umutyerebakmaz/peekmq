@@ -10,6 +10,7 @@ mod dead_letters;
 mod detail_panel;
 mod exchanges;
 mod form;
+mod message_filter;
 mod message_view;
 mod messages;
 mod move_form;
@@ -53,6 +54,7 @@ use clients::{ChannelTable, ClientKind, ConnectionTable, Loaded};
 use connect_form::PendingSave;
 use dead_letters::DeadLettersPage;
 use exchanges::ExchangeDetailState;
+use message_filter::MessageFilter;
 use message_view::MessageView;
 use queue_charts::QueueCharts;
 use replicas::ReplicasState;
@@ -281,6 +283,8 @@ pub struct PeekMq {
     channel_detail: Loaded<ChannelDetail>,
     _channel_load: Option<Task<()>>,
     messages: MessagesState,
+    /// Searches the messages on screen.
+    message_filter: Entity<MessageFilter>,
     /// How many messages "Get messages" reads.
     get_count: Entity<InputState>,
     peek_from: PeekFrom,
@@ -338,6 +342,9 @@ impl PeekMq {
                 .default_value("0")
                 .validate(|text, _| text.chars().all(|c| c.is_ascii_digit()))
         });
+
+        let message_filter = cx.new(|cx| MessageFilter::new(window, cx));
+        cx.observe(&message_filter, |_, _, cx| cx.notify()).detach();
 
         // Enter in any field of the connect form connects.
         let connect_events = [&url, &username, &password, &connection_name].map(|input| {
@@ -489,6 +496,7 @@ impl PeekMq {
             channel_detail: Loaded::Loading,
             _channel_load: None,
             messages: MessagesState::Idle,
+            message_filter,
             get_count,
             peek_from: PeekFrom::First,
             tap_direct: false,
@@ -803,6 +811,10 @@ impl PeekMq {
         self.connection_name.update(cx, |input, cx| {
             input.set_placeholder(t!("connect.name_placeholder"), window, cx)
         });
+        self.message_filter
+            .update(cx, |filter, cx| filter.relabel(window, cx));
+        self.dead_letters
+            .update(cx, |page, cx| page.relabel(window, cx));
         self.table.update(cx, |table, cx| table.refresh(cx));
         self.exchange_table
             .update(cx, |table, cx| table.refresh(cx));
