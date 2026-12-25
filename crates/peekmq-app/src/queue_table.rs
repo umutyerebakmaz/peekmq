@@ -27,12 +27,13 @@ pub enum Col {
     Messages,
     Ready,
     Unacked,
+    Delayed,
     InRate,
     OutRate,
     Consumers,
 }
 
-const COLUMNS: [Col; 10] = [
+const COLUMNS: [Col; 11] = [
     Col::Name,
     Col::Kind,
     Col::Features,
@@ -40,6 +41,7 @@ const COLUMNS: [Col; 10] = [
     Col::Messages,
     Col::Ready,
     Col::Unacked,
+    Col::Delayed,
     Col::InRate,
     Col::OutRate,
     Col::Consumers,
@@ -75,6 +77,7 @@ impl Col {
             Col::Messages => "messages",
             Col::Ready => "ready",
             Col::Unacked => "unacked",
+            Col::Delayed => "delayed",
             Col::InRate => "in",
             Col::OutRate => "out",
             Col::Consumers => "consumers",
@@ -90,6 +93,7 @@ impl Col {
             Col::Messages => t!("column.messages"),
             Col::Ready => t!("column.ready"),
             Col::Unacked => t!("column.unacked"),
+            Col::Delayed => t!("column.delayed"),
             Col::InRate => t!("column.in_rate"),
             Col::OutRate => t!("column.out_rate"),
             Col::Consumers => t!("column.consumers"),
@@ -106,11 +110,12 @@ impl Col {
         match self {
             Col::Name => NAME_MIN,
             Col::Kind => 80.,
-            Col::Features => 170.,
+            Col::Features => 160.,
             Col::State => 100.,
             Col::Messages => 110.,
             Col::Ready => 90.,
             Col::Unacked => 105.,
+            Col::Delayed => 90.,
             Col::InRate | Col::OutRate => 80.,
             Col::Consumers => 120.,
         }
@@ -126,7 +131,7 @@ impl Col {
 
     fn tint(self) -> Option<Tint> {
         match self {
-            Col::Messages | Col::Ready | Col::Unacked => Some(Tint::Backlog),
+            Col::Messages | Col::Ready | Col::Unacked | Col::Delayed => Some(Tint::Backlog),
             Col::InRate | Col::OutRate => Some(Tint::Flow),
             _ => None,
         }
@@ -137,6 +142,7 @@ impl Col {
             Col::Messages => q.messages as f64,
             Col::Ready => q.ready as f64,
             Col::Unacked => q.unacked as f64,
+            Col::Delayed => q.delayed as f64,
             Col::InRate => q.publish_rate,
             Col::OutRate => q.deliver_rate,
             Col::Consumers => q.consumers as f64,
@@ -149,6 +155,7 @@ impl Col {
             Col::Messages => format::count(t.messages),
             Col::Ready => format::count(t.ready),
             Col::Unacked => format::count(t.unacked),
+            Col::Delayed => format::count(t.delayed),
             Col::InRate => format::rate(t.publish_rate),
             Col::OutRate => format::rate(t.deliver_rate),
             Col::Consumers => format::count(t.consumers),
@@ -171,6 +178,7 @@ impl Col {
             Col::Messages => format::count(q.messages).into(),
             Col::Ready => format::count(q.ready).into(),
             Col::Unacked => format::count(q.unacked).into(),
+            Col::Delayed => format::count(q.delayed).into(),
             Col::InRate => format::rate(q.publish_rate).into(),
             Col::OutRate => format::rate(q.deliver_rate).into(),
             Col::Consumers => format::count(q.consumers).into(),
@@ -200,7 +208,7 @@ struct Layout(Vec<(Col, f32)>);
 
 impl Default for Layout {
     fn default() -> Self {
-        Self::new(&HashSet::new(), &HashMap::new(), 0., false)
+        Self::new(&HashSet::from([Col::Delayed]), &HashMap::new(), 0., false)
     }
 }
 
@@ -252,6 +260,8 @@ pub struct QueueTable {
     max: [f64; COLUMNS.len()],
     /// Columns the user has turned off.
     hidden: HashSet<Col>,
+    /// Some queue had delayed messages since connecting.
+    has_delayed: bool,
     /// Widths the user has dragged.
     widths: HashMap<Col, f32>,
     layout: Layout,
@@ -262,11 +272,25 @@ pub struct QueueTable {
 impl QueueTable {
     pub fn set_queues(&mut self, queues: Vec<QueueSummary>) {
         self.queues = queues;
+        // It stays once seen: columns that come and go would be worse.
+        if !self.has_delayed && self.queues.iter().any(|q| q.delayed > 0) {
+            self.has_delayed = true;
+            self.lay_out();
+        }
         self.rebuild();
+    }
+
+    /// Most brokers never have a delayed message; their tables do without
+    /// the column.
+    pub fn has_delayed(&self) -> bool {
+        self.has_delayed
     }
 
     pub fn clear(&mut self) {
         self.queues.clear();
+        self.has_delayed = false;
+        self.sort = self.sort.filter(|(col, _)| *col != Col::Delayed);
+        self.lay_out();
         self.rebuild();
     }
 
@@ -311,7 +335,11 @@ impl QueueTable {
     }
 
     fn lay_out(&mut self) -> bool {
-        let layout = Layout::new(&self.hidden, &self.widths, self.room, self.tight);
+        let mut hidden = self.hidden.clone();
+        if !self.has_delayed {
+            hidden.insert(Col::Delayed);
+        }
+        let layout = Layout::new(&hidden, &self.widths, self.room, self.tight);
         let changed = layout != self.layout;
         self.layout = layout;
         changed
@@ -626,9 +654,36 @@ mod tests {
         use Col::*;
         assert_eq!(
             cols(&layout),
-            [Name, Messages, Ready, Unacked, InRate, OutRate]
+            [Name, Messages, Ready, Unacked, Delayed, InRate, OutRate]
         );
         assert!(total(&layout) <= 762.);
+    }
+
+    #[test]
+    fn delayed_is_a_column_once_a_queue_has_delayed_messages() {
+        let queue = |delayed| peekmq_core::QueueSummary {
+            vhost: "/".into(),
+            name: "payments".into(),
+            kind: "quorum".into(),
+            state: "running".into(),
+            node: String::new(),
+            messages: delayed,
+            ready: 0,
+            unacked: 0,
+            delayed,
+            consumers: 0,
+            publish_rate: 0.,
+            deliver_rate: 0.,
+            features: Vec::new(),
+        };
+        let mut table = QueueTable::default();
+        let mut after = |delayed| {
+            table.set_queues(vec![queue(delayed)]);
+            cols(&table.layout).contains(&Col::Delayed)
+        };
+        assert_eq!([after(0), after(3), after(0)], [false, true, true]);
+        table.clear();
+        assert!(!table.has_delayed());
     }
 
     #[test]

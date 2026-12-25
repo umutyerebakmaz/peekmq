@@ -12,10 +12,12 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{QueueDetail, QueueHealth};
 
+use super::overview::uptime;
 use super::queue_charts::QueueCharts;
 use super::replicas::has_replicas;
 use super::{DetailState, DetailTab, PeekMq};
 use crate::format;
+use crate::live_plot::unix_ms;
 use rust_i18n::t;
 
 /// Panels that do not follow the width the user drags (Admin).
@@ -294,6 +296,17 @@ fn overview(d: &QueueDetail, charts: &Entity<QueueCharts>, cx: &App) -> AnyEleme
         text(format::bytes(d.message_bytes)),
     ));
     details.push((t!("detail.memory").into(), text(format::bytes(d.memory))));
+    if let Some(next) = d.next_delayed_at.filter(|_| d.delayed > 0) {
+        let left = next.saturating_sub(unix_ms());
+        details.push((
+            t!("detail.next_delayed").into(),
+            // Under a minute "0 min" would say nothing.
+            text(match left {
+                0..60_000 => t!("detail.within_a_minute").to_string(),
+                _ => t!("detail.in_time", time = uptime(left)).to_string(),
+            }),
+        ));
+    }
     if let Some(idle) = &d.idle_since {
         details.push((t!("detail.idle_since").into(), text(idle.clone())));
     }
@@ -323,7 +336,7 @@ fn overview(d: &QueueDetail, charts: &Entity<QueueCharts>, cx: &App) -> AnyEleme
 
     // Live counts are fresher than the last refresh.
     let (messages, ready, unacked) = match charts.read(cx).counts() {
-        Some(now) => (now.ready + now.unacked, now.ready, now.unacked),
+        Some(now) => (now.ready + now.unacked + d.delayed, now.ready, now.unacked),
         None => (d.messages, d.ready, d.unacked),
     };
 
@@ -342,7 +355,10 @@ fn overview(d: &QueueDetail, charts: &Entity<QueueCharts>, cx: &App) -> AnyEleme
                 .flex_wrap()
                 .child(stat(&t!("detail.messages"), format::count(messages), cx))
                 .child(stat(&t!("detail.ready"), format::count(ready), cx))
-                .child(stat(&t!("detail.unacked"), format::count(unacked), cx)),
+                .child(stat(&t!("detail.unacked"), format::count(unacked), cx))
+                .when(d.delayed > 0, |this| {
+                    this.child(stat(&t!("column.delayed"), format::count(d.delayed), cx))
+                }),
         )
         .child(
             h_flex()

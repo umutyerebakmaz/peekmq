@@ -3758,3 +3758,30 @@ error.amqp_connect:
   de: "Keine AMQP-Verbindung zu %{address}. Ein anderer Port oder ein Tunnel lässt sich beim Verbinden als AMQP-Adresse angeben. Grund: %{reason}"
   ru: "Нет AMQP-подключения к %{address}. Другой порт или туннель можно указать при подключении в поле «Адрес AMQP». Причина: %{reason}"
   zh-CN: "无法建立到 %{address} 的 AMQP 连接。可在连接时将其他端口或隧道填入“AMQP 地址”。原因：%{reason}"
+
+# Delayed messages (quorum queues, RabbitMQ 4.3 and later)
+column.delayed:
+  en: "Delayed"
+  de: "Verzögert"
+  ru: "Отложено"
+  zh-CN: "延迟"
+detail.next_delayed:
+  en: "Next delayed message"
+  de: "Nächste verzögerte Nachricht"
+  ru: "Следующее отложенное сообщение"
+  zh-CN: "下一条延迟消息"
+detail.in_time:
+  en: "in %{time}"
+  de: "in %{time}"
+  ru: "через %{time}"
+  zh-CN: "%{time}后"
+detail.within_a_minute:
+  en: "in less than a minute"
+  de: "in weniger als einer Minute"
+  ru: "меньше чем через минуту"
+  zh-CN: "不到一分钟后"
+purge.delayed_too:
+  en: "So will the delayed messages: %{count}."
+  de: "Auch die verzögerten Nachrichten: %{count}."
+  ru: "Отложенные сообщения тоже: %{count}."
+  zh-CN: "延迟消息也会被删除：%{count} 条。"

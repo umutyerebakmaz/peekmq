@@ -30,6 +30,11 @@ pub struct QueueDetail {
     pub messages: u64,
     pub ready: u64,
     pub unacked: u64,
+    /// Waiting for their delivery time (quorum queues, RabbitMQ 4.3 and
+    /// later).
+    pub delayed: u64,
+    /// When the next of them becomes ready, in Unix milliseconds.
+    pub next_delayed_at: Option<u64>,
     pub message_bytes: u64,
     pub memory: u64,
     pub publish_rate: f64,
@@ -95,6 +100,8 @@ struct ApiQueueDetail {
     messages: u64,
     messages_ready: u64,
     messages_unacknowledged: u64,
+    messages_delayed: Option<u64>,
+    next_delayed_at: Option<u64>,
     message_bytes: u64,
     memory: u64,
     idle_since: Option<String>,
@@ -255,6 +262,8 @@ fn build(q: ApiQueueDetail, bindings: Vec<ApiBinding>) -> QueueDetail {
         messages: q.messages,
         ready: q.messages_ready,
         unacked: q.messages_unacknowledged,
+        delayed: q.messages_delayed.unwrap_or_default(),
+        next_delayed_at: q.next_delayed_at,
         message_bytes: q.message_bytes,
         memory: q.memory,
         publish_rate: stats.publish_details.rate,

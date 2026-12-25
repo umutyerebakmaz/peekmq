@@ -971,7 +971,8 @@ impl PeekMq {
                         let _ = view.update(cx, |this, cx| this.toggle_column(col, cx));
                     })
                 };
-                let menu = Col::optional().fold(menu, |menu, col| {
+                let offered = Col::optional().filter(|c| *c != Col::Delayed || table.has_delayed());
+                let menu = offered.fold(menu, |menu, col| {
                     let label = match table.has_room_for(col) {
                         true => col.title(),
                         false => t!("columns.no_room", name = col.title()).into(),

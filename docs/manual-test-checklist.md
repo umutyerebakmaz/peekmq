@@ -113,6 +113,7 @@ cargo run -p peekmq
 - [ ] 4.1.8 Columns: turning one off removes it at once and Show all brings every column back. The choice survives a restart. The queue name cannot be turned off.
 - [ ] 4.1.9 With a queue selected, Messages, Ready, Unacked, In/s and Out/s stay visible in a 1240 px wide window; the Columns menu marks what has no room. Dragging the panel's left edge changes its width, also after a restart.
 - [ ] 4.1.10 Drag a column's edge and wait for two refreshes: the width stays. A name that is cut off shows whole on hover.
+- [ ] 4.1.11 (RabbitMQ 4.3 or later) Create a quorum queue with `x-delayed-retry-type` = `all` and `x-delayed-retry-min` = 600000, publish 12 messages and Get 7: within a few seconds a Delayed column appears with 7 and Ready says 5. The detail panel shows Delayed 7, Messages 12 and when the next one is due. Purge says that the delayed messages are removed too.
 
 ### 4.2 New queue
 
