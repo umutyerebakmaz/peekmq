@@ -8,6 +8,11 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ### Added
 
+- **Switch servers:** the address in the title bar is now a menu with every
+  saved connection and every server used since PeekMQ started. One click
+  closes the current connection, giving held messages back, and opens the
+  other one on the same page. A password entered once is not asked for again
+  until PeekMQ closes.
 - **Routing map:** a new page draws how messages travel in a virtual host:
   exchanges, bindings with their routing keys, queues, dead letter exchanges
   and alternate exchanges. Select one to light up everything on its way, or
