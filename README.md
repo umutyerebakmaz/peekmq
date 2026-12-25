@@ -53,7 +53,7 @@ are closed source and paid. PeekMQ aims to be the free, open alternative.
 - [x] Admin: users, virtual hosts, permissions, limits, policies, feature flags
 - [x] Saved connections, passwords in the OS keychain
 - [x] Dead-letter queues: why each message is there, send back, edit and send
-- [ ] A routing graph
+- [x] Routing map: exchanges, bindings, queues and where dead letters go
 - [x] Search in the messages on screen: body, headers, routing key
 - [ ] Dead-letter queues: republish with throttling
 - [ ] Multiple clusters side by side

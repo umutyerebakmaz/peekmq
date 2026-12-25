@@ -182,6 +182,18 @@ Setup: `test.dlq` (quorum) and `test.src` (quorum, dead letter exchange empty, d
 - [ ] 4.7a.7 Select one, Send back: a confirmation lists the target queue and the count. The message goes to `test.src` (and, because of the TTL, is back in `test.dlq` a second later).
 - [ ] 4.7a.8 A dead letter queue that is a stream only shows a note pointing to the Queues page.
 
+### 4.7b Routing page
+
+Setup as in 4.7a, and `test.topic` bound to `test.classic` with key `order.*`.
+
+- [ ] 4.7b.1 The page draws `test.topic` to `test.classic` with the key `order.*`, and `test.src` to `test.dlq` with a dashed line. The whole width fits the window if it can still be read.
+- [ ] 4.7b.2 Click a queue: what leads to it and what it leads to stays bright, the rest is dimmed; the panel lists both directions with keys. A click on empty space, or the cross, ends it.
+- [ ] 4.7b.3 Only this path leaves only those nodes; pressing it again brings the map back.
+- [ ] 4.7b.4 Drag the map, scroll, and zoom with - and +. Dragging does not select anything.
+- [ ] 4.7b.5 Double click, or Open queue / Open exchange, opens it on its own page. Show on map in a Bindings tab leads back.
+- [ ] 4.7b.6 A queue whose dead letter exchange does not exist leads to a red node "does not exist". Queues without bindings are under "Without bindings".
+- [ ] 4.7b.7 Another virtual host shows its own map. Search leaves the matches and what is on their way.
+
 ### 4.8 Messages tab: stream peek and live watch
 
 - [ ] 4.8.1 On `test.stream` the tab shows the "Reading a stream changes nothing" note and the choices From first, Latest, From offset; there is no get warning.

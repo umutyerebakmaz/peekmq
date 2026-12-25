@@ -114,7 +114,7 @@ impl PeekMq {
 
     /// Jumps to a binding's destination or source: a queue opens on the
     /// Queues page, an exchange stays here.
-    fn go_to(
+    pub(super) fn go_to(
         &mut self,
         vhost: String,
         name: String,
