@@ -71,14 +71,23 @@ impl PeekMq {
         let key = detail.key.clone();
         let ready = format::count(detail.ready);
         let unacked = detail.unacked;
+        let delayed = detail.delayed;
         let consumers = detail.consumers.len();
 
         let (title, description, ok) = match action {
             QueueAction::Purge => (
                 t!("purge.title", name = key.name).to_string(),
                 format!(
-                    "{}{}",
+                    "{}{}{}",
                     t!("purge.description", count = ready),
+                    if delayed > 0 {
+                        format!(
+                            " {}",
+                            t!("purge.delayed_too", count = format::count(delayed))
+                        )
+                    } else {
+                        String::new()
+                    },
                     if unacked > 0 {
                         format!(
                             " {}",

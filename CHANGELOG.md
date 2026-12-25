@@ -8,6 +8,11 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ### Added
 
+- **Delayed messages:** quorum queues on RabbitMQ 4.3 and later can hold back
+  messages until their time comes, neither ready nor unacknowledged. The queue
+  table gets a Delayed column as soon as a queue has some, the detail panel
+  shows how many there are and when the next one is due, and the purge
+  confirmation says that they are removed too.
 - **AMQP address:** when AMQP is not on port 5672 (5671 with https) of the
   Management host, as behind a tunnel or a proxy, the connect form takes its
   port, `host:port` or `amqps://host:port`. Streams, Watch live and dead

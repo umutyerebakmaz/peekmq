@@ -17,6 +17,9 @@ pub struct QueueSummary {
     pub messages: u64,
     pub ready: u64,
     pub unacked: u64,
+    /// Waiting in a quorum queue for their delivery time, neither ready nor
+    /// unacknowledged (RabbitMQ 4.3 and later).
+    pub delayed: u64,
     pub consumers: u64,
     /// Messages published into the queue per second.
     pub publish_rate: f64,
@@ -73,6 +76,7 @@ pub struct Totals {
     pub messages: u64,
     pub ready: u64,
     pub unacked: u64,
+    pub delayed: u64,
     pub consumers: u64,
     pub publish_rate: f64,
     pub deliver_rate: f64,
@@ -85,6 +89,7 @@ impl<'a> FromIterator<&'a QueueSummary> for Totals {
             t.messages += q.messages;
             t.ready += q.ready;
             t.unacked += q.unacked;
+            t.delayed += q.delayed;
             t.consumers += q.consumers;
             t.publish_rate += q.publish_rate;
             t.deliver_rate += q.deliver_rate;
@@ -150,6 +155,8 @@ struct ApiQueue {
     messages: u64,
     messages_ready: u64,
     messages_unacknowledged: u64,
+    /// Only quorum queues have it.
+    messages_delayed: Option<u64>,
     consumers: u64,
     durable: bool,
     auto_delete: bool,
@@ -194,6 +201,7 @@ impl From<ApiQueue> for QueueSummary {
             messages: q.messages,
             ready: q.messages_ready,
             unacked: q.messages_unacknowledged,
+            delayed: q.messages_delayed.unwrap_or_default(),
             consumers: q.consumers,
             publish_rate: q.message_stats.publish_details.rate,
             deliver_rate: q.message_stats.deliver_get_details.rate,
@@ -204,7 +212,7 @@ impl From<ApiQueue> for QueueSummary {
 /// Only these columns are requested, which keeps the response small on
 /// brokers with thousands of queues.
 const QUEUE_COLUMNS: &str = "name,vhost,type,state,node,messages,messages_ready,\
-messages_unacknowledged,consumers,durable,auto_delete,exclusive,arguments,\
+messages_unacknowledged,messages_delayed,consumers,durable,auto_delete,exclusive,arguments,\
 policy,operator_policy,\
 message_stats.publish_details.rate,\
 message_stats.deliver_get_details.rate";
@@ -241,11 +249,25 @@ mod tests {
             messages,
             ready: messages,
             unacked: 0,
+            delayed: 0,
             consumers: 1,
             publish_rate: 1.5,
             deliver_rate: 0.5,
             features: Vec::new(),
         }
+    }
+
+    #[test]
+    fn delayed_messages_are_counted_where_the_broker_has_them() {
+        let rows = api(serde_json::json!([
+            { "name": "a", "vhost": "/", "messages": 12, "messages_ready": 5,
+              "messages_delayed": 7 },
+            { "name": "b", "vhost": "/", "messages_delayed": null },
+            { "name": "c", "vhost": "/" }
+        ]));
+        let delayed: Vec<_> = rows.iter().map(|q| q.delayed).collect();
+        assert_eq!(delayed, [7, 0, 0]);
+        assert_eq!(rows.iter().collect::<Totals>().delayed, 7);
     }
 
     #[test]
