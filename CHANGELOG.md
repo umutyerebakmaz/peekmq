@@ -8,6 +8,11 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ### Added
 
+- **AMQP address:** when AMQP is not on port 5672 (5671 with https) of the
+  Management host, as behind a tunnel or a proxy, the connect form takes its
+  port, `host:port` or `amqps://host:port`. Streams, Watch live and dead
+  letters use it, saved connections remember it, and a failed AMQP connection
+  now says which address was tried.
 - **Search in messages:** the messages a queue, a stream, Watch live or Dead
   letters shows can be searched: everywhere, or only in the body, headers or
   routing key. Each match is shown with the text around it, and what was found

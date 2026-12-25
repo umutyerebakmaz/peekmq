@@ -19,7 +19,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{
-    AmqpOptions, BindingInfo, CoreError, MAX_GET, MAX_PEEK, PeekedMessage, QueueKey, StreamStart,
+    BindingInfo, CoreError, MAX_GET, MAX_PEEK, PeekedMessage, QueueKey, StreamStart,
 };
 use rust_i18n::t;
 use std::rc::Rc;
@@ -293,16 +293,9 @@ impl PeekMq {
         self._messages_load = Some(cx.spawn(async move |this, cx| {
             let request = key.clone();
             let result = runtime()
-                .spawn(async move {
-                    peekmq_core::peek_stream(
-                        &profile,
-                        &request,
-                        start,
-                        count,
-                        AmqpOptions::default(),
-                    )
-                    .await
-                })
+                .spawn(
+                    async move { peekmq_core::peek_stream(&profile, &request, start, count).await },
+                )
                 .await
                 .unwrap_or_else(|join| {
                     Err(CoreError::Http(t!("error.task", reason = join).into()))
@@ -365,16 +358,13 @@ impl PeekMq {
         let (tx, mut rx) = tokio::sync::mpsc::channel::<TapEvent>(256);
         let request = key.clone();
         let io = runtime().spawn(async move {
-            let mut tap =
-                match peekmq_core::start_tap(&profile, &request, AmqpOptions::default(), direct)
-                    .await
-                {
-                    Ok(tap) => tap,
-                    Err(err) => {
-                        let _ = tx.send(TapEvent::Failed(err)).await;
-                        return;
-                    }
-                };
+            let mut tap = match peekmq_core::start_tap(&profile, &request, direct).await {
+                Ok(tap) => tap,
+                Err(err) => {
+                    let _ = tx.send(TapEvent::Failed(err)).await;
+                    return;
+                }
+            };
             if tx
                 .send(TapEvent::Started(tap.bindings.len(), tap.direct))
                 .await

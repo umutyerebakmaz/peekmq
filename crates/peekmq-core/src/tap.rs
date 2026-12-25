@@ -24,9 +24,7 @@ use tokio::time::timeout;
 
 use crate::api::{Api, CONNECT_TIMEOUT, segment};
 use crate::peek::{amqp_error, close, connect, format_value, to_message};
-use crate::{
-    AmqpOptions, ConnectionProfile, CoreError, PeekedMessage, QueueKey, amqp_uri, set_vhost_tracing,
-};
+use crate::{ConnectionProfile, CoreError, PeekedMessage, QueueKey, amqp_uri, set_vhost_tracing};
 
 /// The tap queue keeps at most this many unread copies (oldest dropped).
 pub const TAP_BACKLOG: i64 = 10_000;
@@ -222,14 +220,13 @@ fn tappable(bindings: Vec<ApiBinding>) -> Vec<TapBinding> {
 pub async fn start_tap(
     profile: &ConnectionProfile,
     key: &QueueKey,
-    options: AmqpOptions,
     direct: bool,
 ) -> Result<Tap, CoreError> {
     let bindings = tap_bindings(profile, key).await?;
     if bindings.is_empty() && !direct {
         return Err(CoreError::NothingToTap);
     }
-    let uri = amqp_uri(profile, &key.vhost, options.port)?;
+    let uri = amqp_uri(profile, &key.vhost)?;
 
     let restore_tracing = if direct && !set_vhost_tracing(profile, &key.vhost, true).await? {
         Some(key.vhost.clone())
@@ -483,7 +480,7 @@ mod tests {
             name: format!("peekmq-test-lone-{suffix}"),
         };
 
-        let uri = amqp_uri(&profile, "/", None).unwrap();
+        let uri = amqp_uri(&profile, "/").unwrap();
         let conn = Connection::connect_uri(uri, lapin::ConnectionProperties::default())
             .await
             .unwrap();
@@ -528,12 +525,10 @@ mod tests {
         .await
         .unwrap();
 
-        let refused = start_tap(&profile, &lone, AmqpOptions::default(), false).await;
+        let refused = start_tap(&profile, &lone, false).await;
         assert!(matches!(refused, Err(CoreError::NothingToTap)));
 
-        let mut tap = start_tap(&profile, &key, AmqpOptions::default(), false)
-            .await
-            .unwrap();
+        let mut tap = start_tap(&profile, &key, false).await.unwrap();
         assert_eq!(tap.bindings.len(), 1);
 
         for rk in ["order.created", "invoice.created", "order.paid"] {
@@ -586,9 +581,7 @@ mod tests {
             assert_eq!(v["tracing"], Value::Bool(on));
         };
         traced(false).await;
-        let mut tap = start_tap(&profile, &lone, AmqpOptions::default(), true)
-            .await
-            .unwrap();
+        let mut tap = start_tap(&profile, &lone, true).await.unwrap();
         assert!(tap.bindings.is_empty());
         traced(true).await;
         for (queue, body) in [(&key.name, "elsewhere"), (&lone.name, "direct")] {
@@ -618,9 +611,7 @@ mod tests {
         tap.stop().await;
         traced(false).await;
         // A tap dropped without `stop` (an aborted task) turns it off too.
-        let tap = start_tap(&profile, &lone, AmqpOptions::default(), true)
-            .await
-            .unwrap();
+        let tap = start_tap(&profile, &lone, true).await.unwrap();
         traced(true).await;
         drop(tap);
         tokio::time::sleep(Duration::from_millis(500)).await;

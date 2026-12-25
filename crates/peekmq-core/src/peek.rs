@@ -14,13 +14,13 @@ use std::time::Duration;
 use futures_lite::StreamExt;
 use lapin::options::{BasicAckOptions, BasicConsumeOptions, BasicQosOptions};
 use lapin::types::{AMQPValue, FieldTable, LongString, ShortString};
-use lapin::uri::{AMQPAuthority, AMQPScheme, AMQPUri, AMQPUserInfo};
+use lapin::uri::AMQPUri;
 use lapin::{BasicProperties, Connection, ConnectionProperties, Consumer};
 use serde::Deserialize;
 use tokio::time::timeout;
 
 use crate::api::{Api, CONNECT_TIMEOUT, segment};
-use crate::{ConnectionProfile, CoreError, QueueKey};
+use crate::{ConnectionProfile, CoreError, QueueKey, amqp_uri};
 
 /// The most messages one peek returns.
 pub const MAX_PEEK: usize = 1000;
@@ -57,24 +57,9 @@ impl StreamStart {
     }
 }
 
-/// How to reach the AMQP listener of the node behind a [`ConnectionProfile`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AmqpOptions {
-    /// `None`: 5672, or 5671 when the Management API is on https.
-    pub port: Option<u16>,
-    /// How long to wait for the next message before deciding the stream
-    /// has no more.
-    pub idle: Duration,
-}
-
-impl Default for AmqpOptions {
-    fn default() -> Self {
-        Self {
-            port: None,
-            idle: Duration::from_millis(1500),
-        }
-    }
-}
+/// How long to wait for the next message before deciding the stream has no
+/// more.
+const IDLE: Duration = Duration::from_millis(1500);
 
 /// One message read from a stream.
 #[derive(Clone, Debug, PartialEq)]
@@ -95,22 +80,21 @@ pub struct PeekedMessage {
 /// without changing the queue.
 ///
 /// Returns fewer than `max` when the stream has no more messages after
-/// `options.idle`. Fails with [`CoreError::NotAStream`] for any other queue
+/// a short wait. Fails with [`CoreError::NotAStream`] for any other queue
 /// type, because reading those would consume.
 pub async fn peek_stream(
     profile: &ConnectionProfile,
     key: &QueueKey,
     start: StreamStart,
     max: usize,
-    options: AmqpOptions,
 ) -> Result<Vec<PeekedMessage>, CoreError> {
     let max = max.clamp(1, MAX_PEEK);
     ensure_stream(profile, key).await?;
 
-    let uri = amqp_uri(profile, &key.vhost, options.port)?;
+    let uri = amqp_uri(profile, &key.vhost)?;
     let connection = connect(profile, uri).await?;
     let result = match timeout(CONNECT_TIMEOUT, open(&connection, key, start, max)).await {
-        Ok(Ok(consumer)) => read(consumer, start, max, options.idle).await,
+        Ok(Ok(consumer)) => read(consumer, start, max, IDLE).await,
         Ok(Err(e)) => Err(e),
         Err(_) => {
             close(&connection, "peekmq peek failed").await;
@@ -126,10 +110,18 @@ pub(crate) async fn connect(
     profile: &ConnectionProfile,
     uri: AMQPUri,
 ) -> Result<Connection, CoreError> {
+    let address = profile.amqp_address()?.to_string();
     let connecting = Connection::connect_uri(uri, ConnectionProperties::default());
     match timeout(CONNECT_TIMEOUT, connecting).await {
-        Ok(result) => result.map_err(|e| amqp_error(profile, &e)),
-        Err(_) => Err(CoreError::Timeout),
+        Ok(Ok(connection)) => Ok(connection),
+        Ok(Err(error)) => Err(CoreError::AmqpConnect {
+            address,
+            reason: Some(scrubbed(profile, &error)),
+        }),
+        Err(_) => Err(CoreError::AmqpConnect {
+            address,
+            reason: None,
+        }),
     }
 }
 
@@ -217,56 +209,18 @@ async fn ensure_stream(profile: &ConnectionProfile, key: &QueueKey) -> Result<()
     }
 }
 
-/// The AMQP address of the node whose Management API the profile points at.
-pub fn amqp_uri(
-    profile: &ConnectionProfile,
-    vhost: &str,
-    port: Option<u16>,
-) -> Result<AMQPUri, CoreError> {
-    let endpoint = profile.api_endpoint()?;
-    let tls = endpoint.starts_with("https://");
-    let host = host_of(&endpoint);
-    if host.is_empty() {
-        return Err(CoreError::EmptyUrl);
-    }
-    Ok(AMQPUri {
-        scheme: if tls {
-            AMQPScheme::AMQPS
-        } else {
-            AMQPScheme::AMQP
-        },
-        authority: AMQPAuthority {
-            userinfo: AMQPUserInfo {
-                username: profile.username.clone(),
-                password: profile.password.clone(),
-            },
-            host,
-            port: port.unwrap_or(if tls { 5671 } else { 5672 }),
-        },
-        vhost: vhost.to_string(),
-        query: Default::default(),
-    })
-}
-
-/// `http://user@[::1]:15672/api` -> `::1`; `http://mq.local:15672/api` -> `mq.local`.
-fn host_of(endpoint: &str) -> String {
-    let rest = endpoint.split_once("://").map_or(endpoint, |(_, r)| r);
-    let authority = rest.split('/').next().unwrap_or("");
-    let authority = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
-    if let Some(v6) = authority.strip_prefix('[') {
-        return v6.split(']').next().unwrap_or("").to_string();
-    }
-    authority.split(':').next().unwrap_or("").to_string()
-}
-
 /// AMQP errors as text, with the password scrubbed in case a library ever
 /// echoes the connection URI.
 pub(crate) fn amqp_error(profile: &ConnectionProfile, error: &lapin::Error) -> CoreError {
+    CoreError::Amqp(scrubbed(profile, error))
+}
+
+fn scrubbed(profile: &ConnectionProfile, error: &lapin::Error) -> String {
     let mut text = error.to_string();
     if !profile.password.is_empty() {
         text = text.replace(&profile.password, "***");
     }
-    CoreError::Amqp(text)
+    text
 }
 
 pub(crate) fn to_message(
@@ -377,30 +331,13 @@ mod tests {
             url: url.into(),
             username: "guest".into(),
             password: test_password(),
+            amqp: String::new(),
         }
     }
 
     /// Built at runtime so secret scanners do not flag a fake credential.
     fn test_password() -> String {
         ["fake", "pass"].join("-")
-    }
-
-    #[test]
-    fn amqp_uri_follows_the_management_address() {
-        let uri = amqp_uri(&profile("localhost:15672"), "/", None).unwrap();
-        assert_eq!(uri.scheme, AMQPScheme::AMQP);
-        assert_eq!(uri.authority.host, "localhost");
-        assert_eq!(uri.authority.port, 5672);
-        assert_eq!(uri.vhost, "/");
-
-        let uri = amqp_uri(&profile("https://mq.example.com"), "orders", None).unwrap();
-        assert_eq!(uri.scheme, AMQPScheme::AMQPS);
-        assert_eq!(uri.authority.host, "mq.example.com");
-        assert_eq!(uri.authority.port, 5671);
-
-        let uri = amqp_uri(&profile("http://[::1]:15672"), "/", Some(5600)).unwrap();
-        assert_eq!(uri.authority.host, "::1");
-        assert_eq!(uri.authority.port, 5600);
     }
 
     #[test]
@@ -480,7 +417,7 @@ mod tests {
             vhost: "/".into(),
             name: name.clone(),
         };
-        let uri = amqp_uri(&profile, "/", None).unwrap();
+        let uri = amqp_uri(&profile, "/").unwrap();
         let conn = Connection::connect_uri(uri, ConnectionProperties::default())
             .await
             .unwrap();
@@ -516,49 +453,25 @@ mod tests {
                 .unwrap();
         }
 
-        let first = peek_stream(
-            &profile,
-            &key,
-            StreamStart::First,
-            10,
-            AmqpOptions::default(),
-        )
-        .await
-        .unwrap();
+        let first = peek_stream(&profile, &key, StreamStart::First, 10)
+            .await
+            .unwrap();
         assert_eq!(first.len(), 5);
         assert_eq!(first[0].body, br#"{"n":0}"#);
-        let again = peek_stream(
-            &profile,
-            &key,
-            StreamStart::First,
-            10,
-            AmqpOptions::default(),
-        )
-        .await
-        .unwrap();
+        let again = peek_stream(&profile, &key, StreamStart::First, 10)
+            .await
+            .unwrap();
         assert_eq!(again, first, "a peek must not change the stream");
 
-        let from_three = peek_stream(
-            &profile,
-            &key,
-            StreamStart::Offset(3),
-            10,
-            AmqpOptions::default(),
-        )
-        .await
-        .unwrap();
+        let from_three = peek_stream(&profile, &key, StreamStart::Offset(3), 10)
+            .await
+            .unwrap();
         assert_eq!(from_three.len(), 2);
         assert_eq!(from_three[0].offset, Some(3));
 
-        let limited = peek_stream(
-            &profile,
-            &key,
-            StreamStart::First,
-            2,
-            AmqpOptions::default(),
-        )
-        .await
-        .unwrap();
+        let limited = peek_stream(&profile, &key, StreamStart::First, 2)
+            .await
+            .unwrap();
         assert_eq!(limited.len(), 2);
 
         channel
@@ -581,14 +494,7 @@ mod tests {
             )
             .await
             .unwrap();
-        let refused = peek_stream(
-            &profile,
-            &classic,
-            StreamStart::First,
-            10,
-            AmqpOptions::default(),
-        )
-        .await;
+        let refused = peek_stream(&profile, &classic, StreamStart::First, 10).await;
         assert!(matches!(refused, Err(CoreError::NotAStream(kind)) if kind == "classic"));
         channel
             .queue_delete(classic.name.as_str().into(), QueueDeleteOptions::default())

@@ -34,7 +34,8 @@ The toolchain is pinned in `rust-toolchain.toml` (1.100): gpui 0.3 uses
 
 - RabbitMQ is reached through the Management HTTP API with
   `rabbitmq_http_client` (async + rustls). AMQP (`lapin`) comes in when a
-  feature needs it (publishing, peeking through a temporary queue).
+  feature needs it (publishing, peeking through a temporary queue), at
+  `ConnectionProfile::amqp_address`.
 - **Two executors.** GPUI has its own executor; broker I/O runs on a tokio
   runtime (`runtime()` in `peekmq-app`). Spawn the I/O on tokio, await the
   `JoinHandle` inside `cx.spawn`, then `this.update(cx, …)`. Never block the UI

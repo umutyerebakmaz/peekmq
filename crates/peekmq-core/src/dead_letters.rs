@@ -22,7 +22,7 @@ use tokio::time::timeout;
 
 use crate::api::{Api, CONNECT_TIMEOUT};
 use crate::peek::{amqp_error, close, connect, format_value, to_message};
-use crate::{AmqpOptions, ConnectionProfile, CoreError, PeekedMessage, QueueKey, amqp_uri};
+use crate::{ConnectionProfile, CoreError, PeekedMessage, QueueKey, amqp_uri};
 
 /// The most messages one hold takes.
 pub const MAX_HOLD: usize = 100;
@@ -310,9 +310,8 @@ pub async fn hold_messages(
     profile: &ConnectionProfile,
     key: &QueueKey,
     count: usize,
-    options: AmqpOptions,
 ) -> Result<(Hold, Vec<HeldMessage>), CoreError> {
-    let uri = amqp_uri(profile, &key.vhost, options.port)?;
+    let uri = amqp_uri(profile, &key.vhost)?;
     let connection = connect(profile, uri).await?;
     let taken = async {
         let channel = connection.create_channel().await?;

@@ -134,7 +134,7 @@ async fn watching_a_queue_counts_it_live_and_lets_it_expire() {
         vhost: "/".into(),
         name: format!("peekmq-live-test-expiring-{}", std::process::id()),
     };
-    let uri = amqp_uri(&profile, &key.vhost, None).unwrap();
+    let uri = amqp_uri(&profile, &key.vhost).unwrap();
     let connection = lapin::Connection::connect_uri(uri, Default::default())
         .await
         .expect("connect");
@@ -823,8 +823,7 @@ async fn holds_resends_and_releases_dead_letters() {
     use lapin::options::QueueDeclareOptions;
     use lapin::types::FieldTable;
     use peekmq_core::{
-        AmqpOptions, CoreError, DeathReason, QueueKey, Resend, hold_messages,
-        load_dead_letter_queues,
+        CoreError, DeathReason, QueueKey, Resend, hold_messages, load_dead_letter_queues,
     };
 
     let profile = ConnectionProfile::local_default();
@@ -904,16 +903,12 @@ async fn holds_resends_and_releases_dead_letters() {
 
     // Releasing more often than the delivery limit (20) must lose nothing.
     for _ in 0..25 {
-        let (hold, messages) = hold_messages(&profile, &key, 10, AmqpOptions::default())
-            .await
-            .expect("hold");
+        let (hold, messages) = hold_messages(&profile, &key, 10).await.expect("hold");
         assert_eq!(messages.len(), 3);
         hold.release().await;
     }
 
-    let (mut hold, messages) = hold_messages(&profile, &key, 10, AmqpOptions::default())
-        .await
-        .expect("hold");
+    let (mut hold, messages) = hold_messages(&profile, &key, 10).await.expect("hold");
     assert_eq!(declare(&dead, quorum.clone()).await, 0, "held, not ready");
     let first = &messages[0];
     assert_eq!(first.deaths[0].queue, source);

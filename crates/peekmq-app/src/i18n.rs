@@ -92,6 +92,14 @@ pub fn error_text(err: &CoreError) -> String {
         CoreError::ShovelUnavailable => t!("move.no_shovel").into(),
         CoreError::MoveInProgress(key) => t!("error.move_in_progress", name = key.name).into(),
         CoreError::Amqp(reason) => t!("error.amqp", reason = reason).into(),
+        CoreError::AmqpAddress => t!("error.amqp_address").into(),
+        CoreError::AmqpConnect { address, reason } => {
+            let reason = match reason {
+                Some(reason) => reason.clone(),
+                None => t!("error.timeout").into(),
+            };
+            t!("error.amqp_connect", address = address, reason = reason).into()
+        }
         CoreError::NotAStream(kind) => t!("peek.error.not_stream", kind = kind).into(),
         CoreError::Exchange(err) => exchange_error_text(*err),
         CoreError::CloseReason(err) => close_reason_text(*err),
