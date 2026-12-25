@@ -77,6 +77,8 @@ cargo run -p peekmq
 - [ ] 1.6 Wrong port (e.g. 15999): a connection error, the window stays usable.
 - [ ] 1.7 Correct values: the button shows "Connecting", then the app opens on Queues.
 - [ ] 1.8 The status bar shows Connected, the cluster name, the RabbitMQ and Erlang versions, and the counts of queues, connections, channels and consumers.
+- [ ] 1.9 AMQP address `http://x`: a message says what is allowed and nothing connects.
+- [ ] 1.10 AMQP address `5999` (nothing listens there): the app connects; Peek on a stream says there is no AMQP connection to `amqp://localhost:5999`. Forward a port to 5672 (such as `socat TCP-LISTEN:5673,fork TCP:localhost:5672`) and set `5673`: Peek, Watch live and Dead letters work. A saved connection keeps the address.
 
 ## 2. Sidebar and status bar
 

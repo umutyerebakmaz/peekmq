@@ -237,6 +237,8 @@ pub struct PeekMq {
     url: Entity<InputState>,
     username: Entity<InputState>,
     password: Entity<InputState>,
+    /// Where AMQP is, when not next to the Management API.
+    amqp: Entity<InputState>,
     /// The label a saved connection gets.
     connection_name: Entity<InputState>,
     save_connection: bool,
@@ -322,6 +324,8 @@ impl PeekMq {
                 .default_value(defaults.password)
                 .masked(true)
         });
+        let amqp =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t!("connect.amqp_placeholder")));
         let connection_name =
             cx.new(|cx| InputState::new(window, cx).placeholder(t!("connect.name_placeholder")));
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(t!("search.placeholder")));
@@ -347,7 +351,7 @@ impl PeekMq {
         cx.observe(&message_filter, |_, _, cx| cx.notify()).detach();
 
         // Enter in any field of the connect form connects.
-        let connect_events = [&url, &username, &password, &connection_name].map(|input| {
+        let connect_events = [&url, &username, &password, &amqp, &connection_name].map(|input| {
             cx.subscribe_in(input, window, |this, _, event, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. })
                     && !matches!(this.link, Link::Connecting)
@@ -457,6 +461,7 @@ impl PeekMq {
             url,
             username,
             password,
+            amqp,
             connection_name,
             save_connection: false,
             save_password: true,
@@ -807,6 +812,9 @@ impl PeekMq {
         });
         self.password.update(cx, |input, cx| {
             input.set_placeholder(t!("connect.password"), window, cx)
+        });
+        self.amqp.update(cx, |input, cx| {
+            input.set_placeholder(t!("connect.amqp_placeholder"), window, cx)
         });
         self.connection_name.update(cx, |input, cx| {
             input.set_placeholder(t!("connect.name_placeholder"), window, cx)

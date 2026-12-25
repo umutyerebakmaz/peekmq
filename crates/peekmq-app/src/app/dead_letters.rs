@@ -24,8 +24,8 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use peekmq_core::{
-    AmqpOptions, ConnectionProfile, CoreError, DeadLetterQueue, Death, DeathReason, HeldMessage,
-    Hold, MAX_HOLD, QueueKey, Resend,
+    ConnectionProfile, CoreError, DeadLetterQueue, Death, DeathReason, HeldMessage, Hold, MAX_HOLD,
+    QueueKey, Resend,
 };
 use rust_i18n::t;
 use tokio::sync::Mutex;
@@ -256,7 +256,7 @@ impl DeadLettersPage {
                 .spawn(async move {
                     // Guarded inside the task: if nobody waits for the
                     // result any more, the messages still go back at once.
-                    peekmq_core::hold_messages(&profile, &key, count, AmqpOptions::default())
+                    peekmq_core::hold_messages(&profile, &key, count)
                         .await
                         .map(|(hold, messages)| (HoldGuard::new(hold), messages))
                 })

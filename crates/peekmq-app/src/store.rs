@@ -23,6 +23,9 @@ pub struct SavedConnection {
     /// Management address, without credentials.
     pub address: String,
     pub username: String,
+    /// Where AMQP is, when not where the Management API is.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub amqp: String,
     /// The password is in the system keychain.
     #[serde(default)]
     pub password_stored: bool,
@@ -152,6 +155,7 @@ mod tests {
             name: name.into(),
             address: address.into(),
             username: "guest".into(),
+            amqp: "localhost:5673".into(),
             password_stored: true,
         }
     }

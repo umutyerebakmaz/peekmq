@@ -5,6 +5,7 @@
 
 mod access;
 mod actions;
+mod amqp_address;
 mod api;
 mod bindings;
 pub mod body;
@@ -35,6 +36,7 @@ pub use access::{
 pub use actions::{
     NewQueue, QueueInputError, QueueType, create_queue, delete_queue, list_vhosts, purge_queue,
 };
+pub use amqp_address::{AmqpAddress, amqp_uri};
 pub use bindings::{
     BindingInputError, ExchangeRef, NewBinding, add_binding, list_exchanges, remove_binding,
 };
@@ -69,7 +71,7 @@ pub use overview::{
     Listener, MessageRateKind, NodeInfo, WebContext, export_definitions, import_definitions,
     parse_definitions, plan_import,
 };
-pub use peek::{AmqpOptions, MAX_PEEK, PeekedMessage, StreamStart, amqp_uri, peek_stream};
+pub use peek::{MAX_PEEK, PeekedMessage, StreamStart, peek_stream};
 pub use policies::{
     ApplyTo, ClusterSettings, DeprecatedFeature, FeatureFlag, PolicyInfo, PolicyInput,
     PolicyInputError, PolicyKind, delete_policy, enable_feature_flag, load_cluster_settings,
@@ -91,6 +93,9 @@ pub struct ConnectionProfile {
     pub url: String,
     pub username: String,
     pub password: String,
+    /// Where AMQP is, as the user typed it; empty when it is where the
+    /// Management API is. See [`ConnectionProfile::amqp_address`].
+    pub amqp: String,
 }
 
 impl ConnectionProfile {
@@ -100,6 +105,7 @@ impl ConnectionProfile {
             url: "http://localhost:15672".into(),
             username: "guest".into(),
             password: "guest".into(),
+            amqp: String::new(),
         }
     }
 
@@ -183,6 +189,14 @@ pub enum CoreError {
     UserMissing(String),
     #[error("{0}")]
     Amqp(String),
+    #[error("the AMQP address must be a port, host:port or amqps://host:port")]
+    AmqpAddress,
+    /// No AMQP connection to `address`; without a reason nothing answered.
+    #[error("no AMQP connection to {address}: {}", reason.as_deref().unwrap_or("no answer"))]
+    AmqpConnect {
+        address: String,
+        reason: Option<String>,
+    },
     /// Only streams can be read without consuming; carries the actual type.
     #[error("only stream queues can be peeked; this queue is {0}")]
     NotAStream(String),

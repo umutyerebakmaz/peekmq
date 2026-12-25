@@ -3731,3 +3731,30 @@ filter.save:
   de: "Gefundene als JSON speichern…"
   ru: "Сохранить найденные в JSON…"
   zh-CN: "将找到的保存为 JSON…"
+
+# Where AMQP is
+connect.amqp:
+  en: "AMQP address"
+  de: "AMQP-Adresse"
+  ru: "Адрес AMQP"
+  zh-CN: "AMQP 地址"
+connect.amqp_placeholder:
+  en: "Optional, such as 5673 or localhost:5673"
+  de: "Optional, z. B. 5673 oder localhost:5673"
+  ru: "Необязательно, например 5673 или localhost:5673"
+  zh-CN: "可选，例如 5673 或 localhost:5673"
+connect.amqp_hint:
+  en: "Used for streams, Watch live and dead letters. Leave empty for port 5672 (5671 with https) on the same host; amqp:// or amqps:// turns TLS off or on."
+  de: "Für Streams, „Live beobachten“ und Dead Letters. Leer lassen für Port 5672 (5671 bei https) auf demselben Host; amqp:// oder amqps:// schaltet TLS aus oder ein."
+  ru: "Для потоков, живого просмотра и недоставленных сообщений. Пусто: порт 5672 (5671 при https) на том же узле; amqp:// или amqps:// выключает или включает TLS."
+  zh-CN: "用于流、实时监视和死信。留空则使用同一主机的 5672 端口（https 时为 5671）；amqp:// 或 amqps:// 用于关闭或开启 TLS。"
+error.amqp_address:
+  en: "The AMQP address must be a port, a host, host:port or amqps://host:port."
+  de: "Die AMQP-Adresse muss ein Port, ein Host, Host:Port oder amqps://Host:Port sein."
+  ru: "Адрес AMQP: порт, узел, узел:порт или amqps://узел:порт."
+  zh-CN: "AMQP 地址必须是端口、主机、主机:端口或 amqps://主机:端口。"
+error.amqp_connect:
+  en: "No AMQP connection to %{address}. Another port or a tunnel can be set as the AMQP address when connecting. Reason: %{reason}"
+  de: "Keine AMQP-Verbindung zu %{address}. Ein anderer Port oder ein Tunnel lässt sich beim Verbinden als AMQP-Adresse angeben. Grund: %{reason}"
+  ru: "Нет AMQP-подключения к %{address}. Другой порт или туннель можно указать при подключении в поле «Адрес AMQP». Причина: %{reason}"
+  zh-CN: "无法建立到 %{address} 的 AMQP 连接。可在连接时将其他端口或隧道填入“AMQP 地址”。原因：%{reason}"

@@ -16,6 +16,7 @@ use peekmq_core::ConnectionProfile;
 use rust_i18n::t;
 
 use super::{Link, Page, PeekMq, labeled};
+use crate::error_text;
 use crate::store::SavedConnection;
 
 /// A connection to keep as soon as the broker accepts it.
@@ -31,6 +32,7 @@ impl PeekMq {
             url: self.url.read(cx).value().to_string(),
             username: self.username.read(cx).value().to_string(),
             password: self.password.read(cx).value().to_string(),
+            amqp: self.amqp.read(cx).value().trim().to_string(),
         }
     }
 
@@ -38,12 +40,19 @@ impl PeekMq {
         let profile = self.form_profile(cx);
         self._password_load = None;
         self.connect_note = None;
+        // Told now rather than when a stream or Watch live needs it.
+        if let Err(err) = profile.amqp_address() {
+            self.link = Link::Failed(error_text(&err));
+            cx.notify();
+            return;
+        }
         self.pending_save = match (self.save_connection, profile.address()) {
             (true, Ok(address)) => Some(PendingSave {
                 connection: SavedConnection {
                     name: self.connection_name.read(cx).value().trim().to_string(),
                     address,
                     username: profile.username.clone(),
+                    amqp: profile.amqp.clone(),
                     password_stored: self.save_password,
                 },
                 password: profile.password.clone(),
@@ -137,6 +146,7 @@ impl PeekMq {
             (&self.connection_name, saved.name.clone()),
             (&self.url, saved.address.clone()),
             (&self.username, saved.username.clone()),
+            (&self.amqp, saved.amqp.clone()),
             (&self.password, String::new()),
         ] {
             input.update(cx, |input, cx| input.set_value(value, window, cx));
@@ -333,6 +343,20 @@ impl PeekMq {
                     .mask_toggle()
                     .aria_label(t!("connect.password")),
             ))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(labeled(
+                        t!("connect.amqp"),
+                        Input::new(&self.amqp).aria_label(t!("connect.amqp")),
+                    ))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(t!("connect.amqp_hint")),
+                    ),
+            )
             .child(
                 Checkbox::new("save-connection")
                     .label(t!("connect.save").to_string())
