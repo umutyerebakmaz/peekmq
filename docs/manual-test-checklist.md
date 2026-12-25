@@ -108,6 +108,9 @@ cargo run -p peekmq
 - [ ] 4.1.5 Metric cards (Publish, Deliver, Ready, Unacked, Consumers) show values, a peak and the last minute as a chart that slides without stopping, here and on the Overview page. All but Consumers are full right after connecting. With refresh Paused they stand still.
 - [ ] 4.1.6 Ctrl+F (Cmd+F on macOS) focuses the search. `test` filters to the test queues; `staging` matches by vhost; the status bar shows "Queues N of M". A search with no match shows "No queue matches the search."
 - [ ] 4.1.7 A broker with no queues (fresh container) shows "This broker has no queues."
+- [ ] 4.1.8 Columns: turning one off removes it at once and Show all brings every column back. The choice survives a restart. The queue name cannot be turned off.
+- [ ] 4.1.9 With a queue selected, Messages, Ready, Unacked, In/s and Out/s stay visible in a 1240 px wide window; the Columns menu marks what has no room. Dragging the panel's left edge changes its width, also after a restart.
+- [ ] 4.1.10 Drag a column's edge and wait for two refreshes: the width stays. A name that is cut off shows whole on hover.
 
 ### 4.2 New queue
 

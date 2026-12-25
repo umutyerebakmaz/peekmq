@@ -1,6 +1,6 @@
 //! The queue list: grouped by vhost, searchable, sortable, with heat-tinted counts.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::i18n::feature_text;
 use gpui_kit::component::{
@@ -18,8 +18,8 @@ use rust_i18n::t;
 
 use crate::format;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Col {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Col {
     Name,
     Kind,
     Features,
@@ -45,6 +45,17 @@ const COLUMNS: [Col; 10] = [
     Col::Consumers,
 ];
 
+/// The queue name takes the room the other columns leave, within these.
+const NAME_MIN: f32 = 200.;
+const NAME_MAX: f32 = 640.;
+
+/// The indent under the virtual host and the cell's own padding.
+const NAME_PADDING: f32 = 36.;
+
+/// What gives way first when the detail panel leaves little room. The panel
+/// shows all of these for the selected queue; the counts and rates stay.
+const YIELDING: [Col; 4] = [Col::Features, Col::Kind, Col::Consumers, Col::State];
+
 /// Which kind of tint a numeric column gets when its value is high.
 enum Tint {
     /// Messages waiting: green, so a full queue reads as content, not alarm.
@@ -54,30 +65,59 @@ enum Tint {
 }
 
 impl Col {
-    fn column(self) -> Column {
-        let (key, title, width) = match self {
-            Col::Name => ("name", t!("column.queue"), 300.),
-            Col::Kind => ("type", t!("column.type"), 80.),
-            Col::Features => ("features", t!("column.features"), 170.),
-            Col::State => ("state", t!("column.state"), 100.),
-            Col::Messages => ("messages", t!("column.messages"), 110.),
-            Col::Ready => ("ready", t!("column.ready"), 90.),
-            Col::Unacked => ("unacked", t!("column.unacked"), 105.),
-            Col::InRate => ("in", t!("column.in_rate"), 80.),
-            Col::OutRate => ("out", t!("column.out_rate"), 80.),
-            Col::Consumers => ("consumers", t!("column.consumers"), 120.),
-        };
-        let column = Column::new(key, title.to_string()).width(px(width));
-        let column = if self == Col::Features {
-            column
-        } else {
-            column.sortable()
-        };
-        if self.is_numeric() {
-            column.text_right()
-        } else {
-            column
+    /// Stable name, for the table and the settings file.
+    pub fn key(self) -> &'static str {
+        match self {
+            Col::Name => "name",
+            Col::Kind => "type",
+            Col::Features => "features",
+            Col::State => "state",
+            Col::Messages => "messages",
+            Col::Ready => "ready",
+            Col::Unacked => "unacked",
+            Col::InRate => "in",
+            Col::OutRate => "out",
+            Col::Consumers => "consumers",
         }
+    }
+
+    pub fn title(self) -> String {
+        match self {
+            Col::Name => t!("column.queue"),
+            Col::Kind => t!("column.type"),
+            Col::Features => t!("column.features"),
+            Col::State => t!("column.state"),
+            Col::Messages => t!("column.messages"),
+            Col::Ready => t!("column.ready"),
+            Col::Unacked => t!("column.unacked"),
+            Col::InRate => t!("column.in_rate"),
+            Col::OutRate => t!("column.out_rate"),
+            Col::Consumers => t!("column.consumers"),
+        }
+        .into()
+    }
+
+    /// Every column the user can hide: all but the name.
+    pub fn optional() -> impl Iterator<Item = Col> {
+        COLUMNS.into_iter().filter(|c| *c != Col::Name)
+    }
+
+    fn width(self) -> f32 {
+        match self {
+            Col::Name => NAME_MIN,
+            Col::Kind => 80.,
+            Col::Features => 170.,
+            Col::State => 100.,
+            Col::Messages => 110.,
+            Col::Ready => 90.,
+            Col::Unacked => 105.,
+            Col::InRate | Col::OutRate => 80.,
+            Col::Consumers => 120.,
+        }
+    }
+
+    fn index(self) -> usize {
+        COLUMNS.iter().position(|c| *c == self).unwrap_or(0)
     }
 
     fn is_numeric(self) -> bool {
@@ -154,6 +194,51 @@ enum Row {
     Queue(QueueSummary),
 }
 
+/// The columns that are shown and how wide each one is.
+#[derive(Clone, Debug, PartialEq)]
+struct Layout(Vec<(Col, f32)>);
+
+impl Default for Layout {
+    fn default() -> Self {
+        Self::new(&HashSet::new(), &HashMap::new(), 0., false)
+    }
+}
+
+impl Layout {
+    /// Lays the columns out in `room` pixels. With `tight`, columns give way
+    /// in [`YIELDING`] order until the rest fits; otherwise the table scrolls.
+    fn new(hidden: &HashSet<Col>, widths: &HashMap<Col, f32>, room: f32, tight: bool) -> Self {
+        let mut shown: Vec<(Col, f32)> = COLUMNS
+            .into_iter()
+            .filter(|c| !hidden.contains(c))
+            .map(|c| (c, widths.get(&c).copied().unwrap_or(c.width())))
+            .collect();
+        let total = |shown: &[(Col, f32)]| shown.iter().map(|(_, w)| w).sum::<f32>();
+        if tight {
+            for col in YIELDING {
+                if total(&shown) <= room {
+                    break;
+                }
+                shown.retain(|(c, _)| *c != col);
+            }
+        }
+        // A name column the user has resized keeps its width.
+        if !widths.contains_key(&Col::Name) {
+            let left = room - total(&shown);
+            for (col, width) in &mut shown {
+                if *col == Col::Name {
+                    *width = (*width + left).clamp(NAME_MIN, NAME_MAX).floor();
+                }
+            }
+        }
+        Self(shown)
+    }
+
+    fn col(&self, ix: usize) -> Col {
+        self.0.get(ix).map_or(Col::Name, |(col, _)| *col)
+    }
+}
+
 #[derive(Default)]
 pub struct QueueTable {
     queues: Vec<QueueSummary>,
@@ -165,6 +250,13 @@ pub struct QueueTable {
     totals: Totals,
     /// Largest value per column among matching queues, for the heat tint.
     max: [f64; COLUMNS.len()],
+    /// Columns the user has turned off.
+    hidden: HashSet<Col>,
+    /// Widths the user has dragged.
+    widths: HashMap<Col, f32>,
+    layout: Layout,
+    room: f32,
+    tight: bool,
 }
 
 impl QueueTable {
@@ -181,6 +273,53 @@ impl QueueTable {
     pub fn set_query(&mut self, query: String) {
         self.query = query;
         self.rebuild();
+    }
+
+    /// Turns off exactly the columns with these keys.
+    pub fn set_hidden(&mut self, keys: &[String]) {
+        self.hidden = Col::optional()
+            .filter(|c| keys.iter().any(|k| k == c.key()))
+            .collect();
+        // Rows must not stay ordered by something that is not on screen.
+        if self.sort.is_some_and(|(col, _)| self.hidden.contains(&col)) {
+            self.sort = None;
+            self.rebuild();
+        }
+        self.lay_out();
+    }
+
+    /// Tells the table how much room it has, and whether columns should give
+    /// way to fit it. Returns whether the columns changed.
+    pub fn set_room(&mut self, room: f32, tight: bool) -> bool {
+        if (self.room, self.tight) == (room, tight) {
+            return false;
+        }
+        (self.room, self.tight) = (room, tight);
+        self.lay_out()
+    }
+
+    /// Keeps the widths the user has dragged, given those of every column on
+    /// screen.
+    pub fn keep_widths(&mut self, widths: &[Pixels]) {
+        for ((col, was), now) in self.layout.0.iter().zip(widths) {
+            let now = f32::from(*now);
+            if (now - was).abs() > 0.5 {
+                self.widths.insert(*col, now);
+            }
+        }
+        self.lay_out();
+    }
+
+    fn lay_out(&mut self) -> bool {
+        let layout = Layout::new(&self.hidden, &self.widths, self.room, self.tight);
+        let changed = layout != self.layout;
+        self.layout = layout;
+        changed
+    }
+
+    /// `false` for a column that is on but has no room beside the panel.
+    pub fn has_room_for(&self, col: Col) -> bool {
+        self.hidden.contains(&col) || self.layout.0.iter().any(|(c, _)| *c == col)
     }
 
     pub fn visible_queue_count(&self) -> usize {
@@ -244,9 +383,8 @@ impl QueueTable {
         }
     }
 
-    fn heat_bg(&self, col_ix: usize, q: &QueueSummary, cx: &App) -> Option<Hsla> {
-        let col = COLUMNS[col_ix];
-        let level = heat(col.value(q), self.max[col_ix]);
+    fn heat_bg(&self, col: Col, q: &QueueSummary, cx: &App) -> Option<Hsla> {
+        let level = heat(col.value(q), self.max[col.index()]);
         if level == 0.0 {
             return None;
         }
@@ -258,9 +396,21 @@ impl QueueTable {
     }
 }
 
+/// How wide a queue name is when nothing cuts it off.
+fn name_width(name: &SharedString, window: &Window) -> f32 {
+    let run = window.text_style().to_run(name.len());
+    // Table cells use the small text size.
+    let size = window.rem_size() * 0.875;
+    window
+        .text_system()
+        .shape_line(name.clone(), size, &[run], None)
+        .width
+        .into()
+}
+
 impl TableDelegate for QueueTable {
     fn columns_count(&self, _: &App) -> usize {
-        COLUMNS.len()
+        self.layout.0.len()
     }
 
     fn rows_count(&self, _: &App) -> usize {
@@ -268,7 +418,21 @@ impl TableDelegate for QueueTable {
     }
 
     fn column(&self, col: usize, _: &App) -> Column {
-        COLUMNS[col].column()
+        let Some(&(col, width)) = self.layout.0.get(col) else {
+            return Column::new("", "");
+        };
+        let column = Column::new(col.key(), col.title()).width(px(width));
+        let column = match (col, self.sort) {
+            (Col::Features, _) => column,
+            // Columns are rebuilt on every poll: keep the arrow.
+            (_, Some((sorted, sort))) if sorted == col => column.sort(sort),
+            _ => column.sortable(),
+        };
+        match (col, col.is_numeric()) {
+            (Col::Name, _) => column.min_width(px(120.)),
+            (_, true) => column.text_right(),
+            (_, false) => column,
+        }
     }
 
     fn perform_sort(
@@ -278,7 +442,7 @@ impl TableDelegate for QueueTable {
         _: &mut Window,
         cx: &mut Context<TableState<Self>>,
     ) {
-        self.sort = Some((COLUMNS[col], sort));
+        self.sort = Some((self.layout.col(col), sort));
         self.rebuild();
         cx.notify();
     }
@@ -297,13 +461,13 @@ impl TableDelegate for QueueTable {
 
     fn cell_label(&self, row: usize, col: usize, _: &App) -> Option<SharedString> {
         match self.rows.get(row)? {
-            Row::Group { vhost, totals } => match COLUMNS[col] {
+            Row::Group { vhost, totals } => match self.layout.col(col) {
                 Col::Name => {
                     Some(t!("table.group_label", vhost = vhost, count = totals.queues).into())
                 }
                 c => c.total(totals).map(Into::into),
             },
-            Row::Queue(q) => Some(COLUMNS[col].text(q)),
+            Row::Queue(q) => Some(self.layout.col(col).text(q)),
         }
     }
 
@@ -311,10 +475,10 @@ impl TableDelegate for QueueTable {
         &mut self,
         row: usize,
         col: usize,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<TableState<Self>>,
     ) -> impl IntoElement {
-        let c = COLUMNS[col];
+        let c = self.layout.col(col);
         let theme = cx.theme();
         match self.rows.get(row) {
             None => div().into_any_element(),
@@ -347,11 +511,24 @@ impl TableDelegate for QueueTable {
             },
 
             Some(Row::Queue(q)) => match c {
-                Col::Name => div()
-                    .pl_5()
-                    .overflow_hidden()
-                    .child(q.name.clone())
-                    .into_any_element(),
+                Col::Name => {
+                    let name: SharedString = q.name.clone().into();
+                    let full = name.clone();
+                    let width = self.layout.0.get(col).map_or(0., |(_, width)| *width);
+                    let cut = name_width(&name, window) > width - NAME_PADDING;
+                    div()
+                        .id(("queue-name", row))
+                        .w_full()
+                        .pl_5()
+                        .truncate()
+                        .when(cut, |this| {
+                            this.tooltip(move |window, cx| {
+                                Tooltip::new(full.clone()).build(window, cx)
+                            })
+                        })
+                        .child(name)
+                        .into_any_element()
+                }
                 Col::Features => h_flex()
                     .gap_1()
                     .overflow_hidden()
@@ -384,7 +561,7 @@ impl TableDelegate for QueueTable {
                     .child(q.kind.clone())
                     .into_any_element(),
                 _ => {
-                    let bg = self.heat_bg(col, q, cx);
+                    let bg = self.heat_bg(c, q, cx);
                     let zero = c.value(q) == 0.0;
                     div()
                         .w_full()
@@ -414,5 +591,67 @@ impl TableDelegate for QueueTable {
             .justify_center()
             .text_color(cx.theme().muted_foreground)
             .child(message.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // Not `super::*`: GPUI's glob export would shadow `#[test]`.
+    use super::{COLUMNS, Col, Layout, NAME_MAX, NAME_MIN, QueueTable};
+    use gpui_kit::component::table::ColumnSort;
+    use gpui_kit::px;
+    use std::collections::{HashMap, HashSet};
+
+    fn cols(layout: &Layout) -> Vec<Col> {
+        layout.0.iter().map(|(c, _)| *c).collect()
+    }
+
+    fn total(layout: &Layout) -> f32 {
+        layout.0.iter().map(|(_, w)| w).sum()
+    }
+
+    #[test]
+    fn the_name_takes_the_room_that_is_left() {
+        let layout = |room| Layout::new(&HashSet::new(), &HashMap::new(), room, false);
+        assert_eq!(cols(&layout(1216.)), COLUMNS);
+        assert_eq!(total(&layout(1216.)), 1216.);
+        assert_eq!(layout(5000.).0[0], (Col::Name, NAME_MAX));
+        assert_eq!(layout(500.).0[0], (Col::Name, NAME_MIN));
+        assert_eq!(cols(&layout(500.)), COLUMNS, "scrolls without a panel");
+    }
+
+    #[test]
+    fn counts_and_rates_stay_beside_the_panel() {
+        let layout = Layout::new(&HashSet::new(), &HashMap::new(), 762., true);
+        use Col::*;
+        assert_eq!(
+            cols(&layout),
+            [Name, Messages, Ready, Unacked, InRate, OutRate]
+        );
+        assert!(total(&layout) <= 762.);
+    }
+
+    #[test]
+    fn hiding_the_sorted_column_drops_the_sort() {
+        let mut table = QueueTable {
+            sort: Some((Col::Ready, ColumnSort::Descending)),
+            ..Default::default()
+        };
+        table.set_hidden(&["type".into(), "name".into(), "unknown".into()]);
+        assert!(table.sort.is_some());
+        assert_eq!(table.hidden, HashSet::from([Col::Kind]), "the name stays");
+        table.set_hidden(&["ready".into()]);
+        assert!(table.sort.is_none());
+    }
+
+    #[test]
+    fn only_dragged_widths_are_kept() {
+        let mut table = QueueTable::default();
+        table.set_room(1216., false);
+        let mut widths: Vec<_> = table.layout.0.iter().map(|(_, w)| px(*w)).collect();
+        widths[1] = px(140.);
+        table.keep_widths(&widths);
+        assert_eq!(table.widths, HashMap::from([(Col::Kind, 140.)]));
+        assert_eq!(total(&table.layout), 1216., "the name gave way");
     }
 }

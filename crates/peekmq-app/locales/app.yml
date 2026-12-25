@@ -3668,3 +3668,19 @@ error.resent_not_removed:
   de: "Die Nachricht wurde gesendet, konnte aber nicht aus dieser Queue entfernt werden. Erneutes Senden würde ein Duplikat erzeugen."
   ru: "Сообщение отправлено, но не удалено из этой очереди. Повторная отправка создаст дубликат."
   zh-CN: "消息已发送，但未能从此队列中移除。再次发送会产生重复消息。"
+
+columns.menu:
+  en: "Columns"
+  de: "Spalten"
+  ru: "Столбцы"
+  zh-CN: "列"
+columns.no_room:
+  en: "%{name} (no room beside the panel)"
+  de: "%{name} (kein Platz neben dem Detailbereich)"
+  ru: "%{name} (нет места рядом с панелью)"
+  zh-CN: "%{name}（面板旁空间不足）"
+columns.show_all:
+  en: "Show all"
+  de: "Alle anzeigen"
+  ru: "Показать все"
+  zh-CN: "全部显示"

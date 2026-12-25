@@ -166,6 +166,8 @@ mod tests {
             appearance: Appearance::Light,
             refresh: Refresh::Paused,
             chart_range: ChartRange::Minutes10,
+            panel_width: 612,
+            hidden_columns: vec!["type".into(), "consumers".into()],
         };
         store.remember(connection("https://mq.example.com", "prod"));
         store.save().unwrap();

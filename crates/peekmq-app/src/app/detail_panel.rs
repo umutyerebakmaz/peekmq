@@ -18,6 +18,7 @@ use super::{DetailState, DetailTab, PeekMq};
 use crate::format;
 use rust_i18n::t;
 
+/// Panels that do not follow the width the user drags (Admin).
 pub(super) const PANEL_WIDTH: f32 = 440.;
 
 impl PeekMq {
@@ -107,7 +108,7 @@ impl PeekMq {
 
         Some(
             v_flex()
-                .w(px(PANEL_WIDTH))
+                .w_full()
                 .h_full()
                 .flex_none()
                 .rounded_lg()

@@ -6,6 +6,21 @@ All notable changes to PeekMQ are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Queue table:** choose which columns to show. Beside an open detail panel
+  the table makes room by itself, so the counts and rates stay on screen, and
+  the name column takes the space that is left. Hover a name that is cut off
+  to read it whole.
+- **Detail panel:** drag its left edge to change its width on the Queues,
+  Exchanges, Connections and Channels pages. Width and columns are
+  remembered.
+
+### Fixed
+
+- Column widths and the sort arrow in the queue table no longer reset at
+  every refresh.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

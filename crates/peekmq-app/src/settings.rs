@@ -135,13 +135,17 @@ impl ChartRange {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
     /// `None` follows the system language.
     pub language: Option<Language>,
     pub appearance: Appearance,
     pub refresh: Refresh,
     pub chart_range: ChartRange,
+    /// How wide the detail panel is, in pixels.
+    pub panel_width: u32,
+    /// Keys of the queue table's columns that are turned off.
+    pub hidden_columns: Vec<String>,
 }
 
 impl Default for Settings {
@@ -151,6 +155,8 @@ impl Default for Settings {
             appearance: Appearance::Dark,
             refresh: Refresh::Seconds5,
             chart_range: ChartRange::Live,
+            panel_width: 440,
+            hidden_columns: Vec::new(),
         }
     }
 }
@@ -184,10 +190,22 @@ impl Settings {
                 .into_iter()
                 .find(|r| Some(r.minutes()) == chart_minutes)
                 .unwrap_or(default.chart_range),
+            panel_width: root
+                .get("panel_width")
+                .and_then(Value::as_u64)
+                .and_then(|w| u32::try_from(w).ok())
+                .unwrap_or(default.panel_width),
+            hidden_columns: root
+                .get("hidden_columns")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|key| key.as_str().map(str::to_string))
+                .collect(),
         }
     }
 
-    pub fn to_json(self) -> Map<String, Value> {
+    pub fn to_json(&self) -> Map<String, Value> {
         let mut root = Map::new();
         if let Some(language) = self.language {
             root.insert("language".into(), json!(language.code()));
@@ -199,6 +217,8 @@ impl Settings {
         root.insert("appearance".into(), json!(appearance));
         root.insert("refresh".into(), json!(self.refresh.seconds()));
         root.insert("chart_minutes".into(), json!(self.chart_range.minutes()));
+        root.insert("panel_width".into(), json!(self.panel_width));
+        root.insert("hidden_columns".into(), json!(self.hidden_columns));
         root
     }
 }
